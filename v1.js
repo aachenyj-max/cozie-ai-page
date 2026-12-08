@@ -2644,7 +2644,9 @@ function v1Memory(scene) {
 }
 
 // Refresh the walkthrough from Home. Explicit scenario links still open their requested screen.
-if (location.hash && location.hash !== '#device' && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+if (history.state?.cozieViewSwitch) {
+  history.replaceState(null, '');
+} else if (location.hash && location.hash !== '#device' && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
   history.replaceState(null,'',location.pathname + location.search);
 }
 v1Render();

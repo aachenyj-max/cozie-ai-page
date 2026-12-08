@@ -1,7 +1,7 @@
 function v4CozieEntry(besideSettings = false) {
-  const destination = new URL('../index.html#v1/intro', document.baseURI).href;
+  const destination = new URL('#v1/intro', location.href).href;
   return `<a class="cozie-control-entry${besideSettings ? ' is-next-to-settings' : ''}" href="${destination}"
-    target="_blank" rel="noopener" aria-label="Open Cozie AI">
+    aria-label="Open Cozie AI">
     <img src="./assets/cozie-ip-rabbit.svg?v=blush-1" alt="">
   </a>`;
 }

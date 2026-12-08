@@ -24,8 +24,8 @@ const resolveAsset = key => {
 };
 const inlineAssets = text => text.replace(assetPath, resolveAsset);
 const stripModule = text => text.replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
-const [index, rawStyles, fixtures, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar] = await Promise.all([
-  read('index.html'),read('styles.css'),read('fixtures.js'),read('app.js'),read('v1-frames.js'),read('v1-reference.js'),
+const [index, device, rawStyles, fixtures, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar] = await Promise.all([
+  read('cozie-view.template'),read('device-view.template'),read('styles.css'),read('fixtures.js'),read('app.js'),read('v1-frames.js'),read('v1-reference.js'),
   read('v1.js'),read('assets/v1/source-serif-4-OFL.txt'),read('device-air2/cozie-status-bar.js'),
 ]);
 for (const key of rawFrames.match(assetPath) || []) resolveAsset(key);
@@ -37,16 +37,34 @@ const v1 = rawV1.replace('return path;','return assetUrls[path] || path;')
   .replace('return html;','return html.replace(/assets\\/v1\\/[\\w.-]+\\.(?:svg|png|jpe?g|webp)/g, v1Asset);');
 const runtime = "(() => {\n'use strict';\nconst assetUrls = " + JSON.stringify(assets) + ';\n' +
   [statusBar,fixtures,app,rawFrames,reference,v1].map(stripModule).join('\n') + '\n})();';
-const html = index.replace('  <script src="device-air2/cozie-status-bar.js"></script>\n','').replace(/\s*<script type="module" src="[^"]+"><\/script>/g,'')
+const cozie = index.replace('  <script src="device-air2/cozie-status-bar.js"></script>\n','').replace(/\s*<script type="module" src="[^"]+"><\/script>/g,'')
   .replace('<link rel="stylesheet" href="styles.css">', () => '<style>\n'+inlineAssets(rawStyles)+'\n</style>')
   .replace('</body>', () => '<script>\n' + runtime.replace(/<\/script/gi,'<\\/script') + '\n</script>\n<!-- Source Serif 4 font license\n' + fontLicense + '\n-->\n</body>');
+const encodeView = markup => JSON.stringify(markup).replace(/</g, '\\u003c');
+const html = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cozie AI</title>
+<script>
+(() => {
+  const isDevice = location.hash === '#device';
+  window.addEventListener('hashchange', () => {
+    if ((location.hash === '#device') === isDevice) return;
+    if (isDevice) history.replaceState({ cozieViewSwitch: true }, '');
+    location.reload();
+  });
+  document.write(isDevice ? ${encodeView(device)} : ${encodeView(cozie)});
+})();
+</script>
+<noscript>Enable JavaScript to open the Cozie AI prototype.</noscript>
+</html>
+`;
 const outputFolder = path.dirname(path.resolve(output));
 const embeddedDevice = path.join(outputFolder,'device-air2');
 const bundledDevice = path.join(root,'device-air2');
 await fs.mkdir(outputFolder,{recursive:true});
 if (path.resolve(bundledDevice) !== path.resolve(embeddedDevice)) {
   await fs.cp(bundledDevice,embeddedDevice,{recursive:true});
-  await fs.copyFile(path.join(root,'pump-control.html'),path.join(outputFolder,'pump-control.html'));
 }
 await fs.writeFile(output,html);
 console.log(output + ' · ' + Buffer.byteLength(html) + ' bytes');

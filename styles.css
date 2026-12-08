@@ -461,27 +461,3 @@ body.v1-active { min-width:0; }
 
 #app-content { display: contents; }
 body.v1-active > #app { display: block; position: absolute; visibility: hidden; pointer-events: none; }
-.air2-device-frame, .air2-chrome {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 402px;
-  height: 874px;
-  transform: scale(var(--device-scale,1));
-  transform-origin: top left;
-}
-.air2-device-frame { border: 0; visibility: hidden; }
-.phone.air2-mode {
-  width: var(--device-width,402px);
-  height: var(--device-height,874px);
-  border-radius: calc(44px * var(--device-scale,1));
-  box-shadow: none;
-}
-.air2-mode .surface { background: transparent; pointer-events: none; }
-.air2-mode .air2-device-frame { visibility: visible; }
-body.v1-active .air2-mode .air2-device-frame { visibility: hidden; }
-.air2-chrome { border: 1px solid #e9e8e7; border-radius: 44px; }
-.air2-host-navigation { position: absolute; inset: auto 0 0; }
-.air2-host-navigation .split-tabbar { margin: 0 19px 19px; gap: 8px; pointer-events: auto; }
-.air2-host-navigation .cozie-tab { flex-basis: 62px; width: 62px; height: 62px; }
-.air2-chrome .home-indicator { position: absolute; bottom: 4px; inset-inline: 0; height: 5px; }
-.air2-chrome .home-indicator::after { width: 140px; margin-top: 0; background: #240f1b; }

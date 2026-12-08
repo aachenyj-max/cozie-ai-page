@@ -2,11 +2,6 @@ import { people, prompts, plans, recordTypes, safety, errors, scenarios, sourceP
 
 const app = document.querySelector('#app');
 const appContent = document.querySelector('#app-content');
-const deviceFrame = app.querySelector('.air2-device-frame');
-let deviceReady = false;
-let deviceListVisible = true;
-let pendingDeviceFrom = null;
-let deviceSource;
 const storeKey = 'cozie-prototype-v1';
 const id = () => crypto.randomUUID();
 const samplePhoto = 'assets/sample-photo.png';
@@ -118,9 +113,7 @@ function toast(message) {
   }, 2800);
 }
 function openDevice() {
-  if (location.hash === '#device') return;
-  if (deviceReady) location.hash = '#device';
-  else pendingDeviceFrom = location.hash;
+  location.hash = 'device';
 }
 function changePage(page) {
   if (page === 'device') return openDevice();
@@ -309,48 +302,6 @@ function aiPage() {
     '<button class="jump-latest round" data-action="jump-latest" aria-label="Jump to latest message" hidden>↓</button>' +
     composer() + (state.multimodal || (state.entry && !state.longLayout) ? '<div class="home-indicator"></div>' : tabBar());
 }
-function fitDevice() {
-  const viewportHeight = window.visualViewport?.height || innerHeight;
-  const scale = Math.min(document.documentElement.clientWidth / 402, viewportHeight / 874, 1);
-  app.style.setProperty('--device-scale',scale);
-  app.style.setProperty('--device-width',Math.floor(402 * scale) + 'px');
-  app.style.setProperty('--device-height',874 * scale + 'px');
-}
-function devicePage() {
-  return '<div class="air2-chrome" ' + (deviceListVisible ? '' : 'hidden') + '>' +
-    '<div class="air2-host-navigation">' + tabBar('device') + '</div>' +
-    '<div class="home-indicator" aria-hidden="true"></div></div>';
-}
-window.addEventListener('resize',fitDevice);
-window.visualViewport?.addEventListener('resize',fitDevice);
-window.addEventListener('message', event => {
-  if (event.source !== deviceFrame.contentWindow || event.data?.source !== deviceSource) return;
-  if (event.data.type === 'cozie:air2-open-ai') {
-    if (state?.page === 'device') location.hash = 'v1/intro';
-    return;
-  }
-  if (event.data.type !== 'cozie:air2-device-list' || typeof event.data.visible !== 'boolean') return;
-  deviceReady = true;
-  deviceListVisible = event.data.visible;
-  const chrome = app.querySelector('.air2-chrome');
-  if (chrome) chrome.hidden = !deviceListVisible;
-  if (pendingDeviceFrom !== null) {
-    if (pendingDeviceFrom === location.hash) openDevice();
-    pendingDeviceFrom = null;
-  }
-});
-function requestDeviceState() {
-  deviceFrame.contentWindow?.postMessage({ type:'cozie:air2-request-state', canOpenAI:true },'*');
-}
-function loadDevice(entry) {
-  const url = new URL(entry,location.href);
-  url.searchParams.set('cozie','1');
-  deviceSource = url.href;
-  deviceFrame.src = deviceSource;
-}
-deviceFrame.addEventListener('load',requestDeviceState);
-loadDevice(deviceFrame.dataset.source);
-fitDevice();
 function hostPage() {
   const interior = '<div class="host-section"><div class="periods">' + ['Day', 'Week', 'Month'].map(period =>
     button('period', period, 'secondary ' + (state.period === period ? 'active' : ''), 'data-value="' + period + '"')).join('') + '</div>' +
@@ -566,12 +517,7 @@ function render({ bottom = false, top = false } = {}) {
   const isIndex = state.page === 'scenarios';
   document.body.classList.toggle('showing-index', isIndex);
   document.title = isIndex ? 'Prototype scenarios · Cozie AI' : 'Cozie AI';
-  const onDevice = state.page === 'device';
-  app.classList.toggle('air2-mode',onDevice);
-  deviceFrame.inert = !onDevice;
-  deviceFrame.tabIndex = onDevice ? 0 : -1;
-  deviceFrame.setAttribute('aria-hidden',String(!onDevice));
-  const main = onDevice ? devicePage() : isIndex ? indexPage() : CozieStatusBar.markup() +
+  const main = isIndex ? indexPage() : CozieStatusBar.markup() +
     (state.page === 'ai' ? aiPage() : hostPage());
   app.classList.toggle('scenario-mode', isIndex);
   app.classList.toggle('entry-mode', state.page === 'ai' && state.entry === true);
@@ -1315,7 +1261,6 @@ function scenario(key) {
   if (key === 'feedback' || key === 'sources') state.sheet = { type: key, id: thread().messages.at(-1).id };
 }
 function route() {
-  if (pendingDeviceFrom !== null && pendingDeviceFrom !== location.hash) pendingDeviceFrom = null;
   stopReading();
   ++attempt;
   ++viewVersion;
@@ -1331,7 +1276,6 @@ function route() {
   lastDialog = null;
   focusReturn = null;
   if (hash === 'scenarios') state.page = 'scenarios';
-  if (hash === 'device') state.page = 'device';
   if (demo) scenario(hash.slice(6));
   render({ top: true });
 }
