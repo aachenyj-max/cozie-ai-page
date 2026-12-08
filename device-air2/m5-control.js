@@ -119,7 +119,7 @@ window.M5Control = (function () {
       <div class="m5-control-status" aria-hidden="true"><span>9:41</span><span>${['cell','wifi','battery'].map(id => `<img src="${d4Asset('status-' + id + '.svg')}" alt="">`).join('')}</span></div>
       <header class="v4-top m5-control-top">
         <button type="button" data-v4="home" aria-label="Back">${icon('back')}</button><h1>Pump Control</h1>
-        <button type="button" aria-label="Settings">${icon('settings')}</button>
+        ${v4ControlHeaderActions(`<button type="button" aria-label="Settings">${icon('settings')}</button>`)}
       </header>
       ${notice}
       <section class="m5-hardware" aria-label="Pumps">

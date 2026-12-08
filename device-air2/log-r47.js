@@ -54,7 +54,7 @@
 
   window.air2LogAmounts = function (left, right, reportEditor) {
     var voiceIcon = reportEditor ? '' :
-      '<button type="button" class="r47-voice-icon" aria-label="Voice input" aria-pressed="false">' +
+      '<button type="button" class="r47-voice-icon" aria-label="Voice input" title="Start voice input" aria-pressed="false">' +
       '<span class="r47-voice-symbol" aria-hidden="true">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
       '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>' +
@@ -121,7 +121,6 @@
     updateWheel(wheel, value);
   }
 
-  const VOICE_SILENCE_MS = 5000;
   const SpeechRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
   let voiceSession;
 
@@ -148,27 +147,26 @@
     if (!voice) return;
     voiceSession = null;
     clearTimeout(voice.timer);
-    voice.recognition.abort();
     voice.button.setAttribute('aria-pressed', 'false');
+    voice.button.title = 'Start voice input';
     voiceStatus(voice.button, message);
+    if (!voice.ended) voice.recognition.abort();
   }
 
-  function applySpokenAmounts(voice, text) {
-    // A recognizer can split a side label and its amount across final results.
-    const previous = spokenAmounts(voice.transcript);
-    const latest = spokenAmounts(text);
-    voice.transcript += ' ' + text;
+  function applyVoice(voice) {
+    if (voiceSession !== voice || !voice.sheet.isConnected) return;
     const capacity = capacityOz();
+    let updated = false;
     for (const [side, value] of Object.entries(spokenAmounts(voice.transcript))) {
-      if (value === previous[side] && value !== latest[side]) continue;
       if (!Number.isFinite(value) || value < 0 || value > Math.round(capacity * 10) / 10) continue;
       const amount = Math.min(capacity, Math.round(value * 10) / 10);
       state[side === 'l' ? 'milkL' : 'milkR'] = amount;
       const vessel = voice.sheet.querySelector('.r47-log-' + side);
       window.air2PaintLogVessel(vessel, amount);
       vessel.parentNode.querySelector('.v4-amount-number').innerHTML = amount.toFixed(1) + '<small>oz</small>';
-      voice.updated = true;
+      updated = true;
     }
+    closeVoice(updated ? '' : '未识别到奶量，请重试。');
   }
 
   function finishVoice(voice) {
@@ -176,8 +174,14 @@
     voice.finishing = true;
     clearTimeout(voice.timer);
     voice.button.setAttribute('aria-pressed', 'false');
-    voice.timer = setTimeout(() => closeVoice(), 1000);
-    try { voice.recognition.stop(); } catch (_) { closeVoice(); }
+    if (voice.ended) {
+      applyVoice(voice);
+      return;
+    }
+    voiceStatus(voice.button, '正在应用奶量…');
+    // stop() can deliver one more final result before the end event.
+    voice.timer = setTimeout(() => applyVoice(voice), 1500);
+    try { voice.recognition.stop(); } catch (_) { applyVoice(voice); }
   }
 
   function startVoice(button) {
@@ -188,47 +192,46 @@
     const recognition = new SpeechRecognizer();
     const voice = {button, sheet:button.closest('.r47-log'), recognition, transcript:''};
     voiceSession = voice;
-    voiceStatus(button, '');
+    voiceStatus(button, '正在连接麦克风…');
+    button.title = 'Stop voice input and apply';
     button.setAttribute('aria-pressed', 'true');
     recognition.lang = 'zh-CN';
     recognition.continuous = true;
     const current = () => voiceSession === voice && voice.sheet.isConnected;
-    const noSpeech = '请说出左侧或右侧的奶量。';
-    function scheduleEnd(delay, callback) {
-      clearTimeout(voice.timer);
-      voice.timer = setTimeout(callback, delay);
-    }
-    const waitForSpeech = () => scheduleEnd(15000, () => closeVoice(noSpeech));
-    const afterSpeech = () => scheduleEnd(VOICE_SILENCE_MS, () => finishVoice(voice));
-    scheduleEnd(15000, () => closeVoice('麦克风未就绪，请检查浏览器权限。'));
+    voice.timer = setTimeout(() => closeVoice('麦克风未就绪，请检查浏览器权限。'), 15000);
     recognition.onaudiostart = () => {
-      if (current() && !voice.finishing) waitForSpeech();
-    };
-    recognition.onspeechstart = () => {
-      if (current() && !voice.finishing) clearTimeout(voice.timer);
-    };
-    recognition.onspeechend = () => {
-      if (current() && !voice.finishing) afterSpeech();
+      if (!current() || voice.finishing) return;
+      clearTimeout(voice.timer);
+      voiceStatus(button, '再点一次或说「结束」');
     };
     recognition.onresult = event => {
       if (!current()) return;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        if (result.isFinal) applySpokenAmounts(voice, result[0].transcript);
+        if (result.isFinal) voice.transcript += ' ' + result[0].transcript;
       }
-      if (!voice.finishing) afterSpeech();
+      if (/(?:结束(?:录音|录入)?|停止录音)[\s，。！？、,.!?]*$/.test(voice.transcript)) finishVoice(voice);
     };
     recognition.onend = () => {
-      if (current()) closeVoice(voice.updated || voice.finishing ? '' : noSpeech);
+      if (!current()) return;
+      voice.ended = true;
+      if (voice.finishing) applyVoice(voice);
+      else if (voice.transcript.trim()) {
+        clearTimeout(voice.timer);
+        button.setAttribute('aria-pressed', 'false');
+        button.title = 'Apply recognized amounts';
+        voiceStatus(button, '录音已停止，点击应用奶量。');
+      } else {
+        closeVoice('未识别到奶量，请重试。');
+      }
     };
     recognition.onerror = event => {
-      if (!current()) return;
+      if (!current() || event.error === 'no-speech') return;
       const messages = {
         'not-allowed':'请允许浏览器使用麦克风后重试。',
         'service-not-allowed':'当前浏览器的语音识别服务不可用。',
         'audio-capture':'未检测到可用麦克风。',
         'network':'语音识别连接失败，请重试。',
-        'no-speech':voice.updated || voice.finishing ? '' : noSpeech,
         'aborted':''
       };
       closeVoice(messages[event.error] ?? '语音识别暂不可用。');
