@@ -5,6 +5,14 @@ export const prompts = [
   'I pumped 5 oz total just now.',
 ];
 
+export const sourcePdfs = {
+  storage: { publisher:'CDC', title:'Storage and Preparation of Breast Milk', url:'https://www.cdc.gov/breastfeeding/pdf/preparation-of-breast-milk_h.pdf#page=1' },
+  work: { publisher:'USDA', title:'Breastfed Babies Welcome Here! A Mother’s Guide', url:'https://www.govinfo.gov/content/pkg/GOVPUB-A98-PURL-gpo121170/pdf/GOVPUB-A98-PURL-gpo121170.pdf#page=12' },
+  cluster: { publisher:'Arizona WIC', title:'Cluster Feeding', url:'https://www.azdhs.gov/documents/prevention/nutrition-physical-activity/breastfeeding/cluster-feeding-508-compliant.pdf#page=1' },
+  feeding: { publisher:'Start for Life', title:'Breastfeeding', url:'https://www.unicef.org.uk/babyfriendly/wp-content/uploads/sites/2/2022/10/Breastfeeding-leaflet.pdf#page=3' },
+  sleep: { publisher:'The Lullaby Trust', title:'Safer Sleep for Babies', url:'https://www.uhnm.nhs.uk/media/qgznrl1p/safer-sleep-for-babies-a-guide-for-parents-web.pdf#page=3' },
+};
+
 export const plans = {
   lactation: {
     title: 'Lactation Plan',
@@ -68,7 +76,6 @@ export const errors = {
 
 export const scenarios = [
   ['01', 'Home & onboarding', [
-    ['welcome', 'First visit', '2025:7928'], ['consent', 'Privacy confirmation', '2025:8544'], ['home', 'AI home', '2307:10259'],
     ['history', 'History', '1667:41907'], ['history-empty', 'Empty history', '1667:41907'], ['settings', 'Memory settings', '1667:41907'], ['reminder', 'Upcoming reminder', '1656:33212'],
   ]],
   ['02', 'Conversation', [

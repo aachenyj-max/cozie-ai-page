@@ -6,11 +6,17 @@
   <meta name="theme-color" content="#f9f7f5">
   <title>Cozie AI</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="device-air2/cozie-status-bar.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="v1.js"></script>
 </head>
 <body>
-  <main id="app" class="phone" aria-label="Cozie AI"></main>
-  <a class="scenario-link" href="#scenarios">Prototype scenarios</a>
+  <main id="app" class="phone" aria-label="Cozie AI">
+    <iframe class="air2-device-frame" data-local-source="file:///Users/lute/Desktop/root/momcozy泌乳服务/Air2-Auto%20Switch新版/index.html" data-bundled-source="./device-air2/index.html" title="Breast Pump devices" allow="microphone" tabindex="-1" inert aria-hidden="true"></iframe>
+    <div id="app-content"></div>
+  </main>
+  <div id="cozie-v1" hidden></div>
+  <a class="scenario-link" href="#v1/index">Prototype scenarios</a>
   <noscript>Enable JavaScript to open the Cozie AI prototype.</noscript>
 </body>
 </html>

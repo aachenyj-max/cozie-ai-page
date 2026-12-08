@@ -1,12 +1,19 @@
-import { people, prompts, plans, recordTypes, safety, errors, scenarios } from './fixtures.js';
+import { people, prompts, plans, recordTypes, safety, errors, scenarios, sourcePdfs } from './fixtures.js';
 
 const app = document.querySelector('#app');
+const appContent = document.querySelector('#app-content');
+const deviceFrame = app.querySelector('.air2-device-frame');
+let deviceReady = false;
+let deviceListVisible = true;
+let pendingDeviceFrom = null;
+let deviceSource;
+let deviceFallbackTimer;
 const storeKey = 'cozie-prototype-v1';
 const id = () => crypto.randomUUID();
 const samplePhoto = 'assets/sample-photo.png';
 const emptyThread = () => ({ id: id(), title: 'New Chat', messages: [] });
 const defaultData = () => ({
-  consent: false, baby: 0, memory: true, records: [], threads: [], current: null, planStates: {},
+  baby: 0, memory: true, records: [], threads: [], current: null, planStates: {},
 });
 let data = restore();
 let state;
@@ -31,14 +38,15 @@ function freshState(demo = false) {
   return {
     demo, thread: null, page: 'ai', sheet: null, draft: '', files: [], voice: null, voiceToken: 0, historyWindow: 24,
     turn: null, notice: '', expanded: new Set(), preview: null, feedback: '',
-    carousel: 0, period: 'Day', reading: null,
+    period: 'Day', reading: null,
   };
 }
 function esc(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 function icon(name, css = '') {
-  const file = ['avatar', 'mascot', 'mascot-neutral'].includes(name) ? name + '.png' : name + '.svg';
+  const file = name === 'home-active' ? 'v1/973b9021dc204deb1917a275.svg' :
+    ['avatar', 'mascot', 'mascot-neutral'].includes(name) ? name + '.png' : name + '.svg';
   return '<img class="icon ' + css + '" src="assets/' + file + '" alt="" draggable="false">';
 }
 function action(name, label, asset, css = 'round', attr = '') {
@@ -85,6 +93,10 @@ function showSheet(type, options = {}) {
   render();
 }
 function closeSheet() {
+  if (state.calendarReturn || state.checklistReturn) {
+    location.hash = state.calendarReturn || state.checklistReturn;
+    return;
+  }
   state.sheet = null;
   render();
   focusReturn?.isConnected && focusReturn.focus();
@@ -106,7 +118,14 @@ function toast(message) {
     if (element) element.hidden = true;
   }, 2800);
 }
+function openDevice() {
+  if (location.hash === '#device') return;
+  if (deviceReady) location.hash = '#device';
+  else pendingDeviceFrom = location.hash;
+}
 function changePage(page) {
+  if (page === 'device') return openDevice();
+  if (page === 'mvp') { location.hash = 'v1/nudge'; return; }
   stopReading();
   if (state.turn) stopTurn();
   state.page = page;
@@ -132,9 +151,6 @@ function newChat() {
   render({ top: true });
 }
 
-function browserStatus() {
-  return '<div class="status" aria-hidden="true"><span>9:41</span><div><span class="signal"><i></i><i></i><i></i><i></i></span><span class="wifi"><i></i></span><span class="battery"></span></div></div>';
-}
 function topbar() {
   if (state.entry) {
     return '<header class="toolbar entry-toolbar">' + action('history', 'History', 'menu') +
@@ -146,25 +162,13 @@ function topbar() {
     action('new', 'New Chat', 'new-chat') + '</header>';
 }
 function tabBar(selected = 'ai') {
-  return '<nav class="tabbar" aria-label="Main navigation">' + [
-    ['mvp', 'Home', 'home'], ['device', 'Device', 'device'], ['ai', 'Cozie AI', 'stars'], ['community', 'Community', 'community'], ['me', 'Me', 'me'],
-  ].map(([key, name, asset]) => '<button data-action="page" data-value="' + key + '" ' + (key === selected ? 'aria-current="page"' : '') + '>' + icon(asset) + '<span>' + name + '</span></button>').join('') + '</nav>';
-}
-function onboarding() {
-  const cards = [['personalized', 'Personalized', 'Your AI-powered Parenting Assistant'], ['users', '20K+', 'Trusted by 20,000+ moms'], ['award', 'Verified', 'Backed by 3 certified IBCLCs']];
-  const order = [2, 1, 0].map(offset => (state.carousel + offset) % 3);
-  return '<section class="welcome"><div class="welcome-intro">' + icon('mascot', 'mascot') +
-    '<h1>How can I help today ?</h1><p>Warm answers for feeding, sleep, device support,<br class="wide-break"> and everyday baby care.</p></div>' +
-    '<button class="card-stack" data-action="carousel" aria-label="Show next Cozie benefit">' + order.map((card, i) =>
-      '<span class="onboard-card theme-' + card + ' layer-' + i + '">' + icon(cards[card][0]) + '<span class="onboard-copy"><strong>' + cards[card][1] + '</strong><span>' + cards[card][2] + '</span></span></span>').join('') + '</button>' +
-    '<div class="welcome-actions"><div class="legal-row"><label><input type="checkbox" id="consent" ' + (state.agreed ? 'checked' : '') +
-    '> I agree to&nbsp;</label><button class="text-link" data-action="privacy">Privacy Statement</button><button class="text-link disclaimer-link" data-action="disclaimer">Medical Disclaimer</button></div>' +
-    button('start', 'Get Started') + '</div></section>' + tabBar();
-}
-function greeting() {
-  return '<section class="greeting">' + icon(state.entry ? 'mascot-neutral' : 'mascot', 'mascot') + '<h1>' + (state.entry ? 'Hi, I’m Cozie, How can I help you?' : data.baby ? 'Hi, Clare and Chloe' : 'Good Morning') + '</h1></section>' +
-    '<section class="suggestions" aria-label="Suggested for you"><p>Suggested for you</p>' +
-    prompts.map(prompt => button('suggest', prompt.replaceAll('Bonnie', data.baby ? 'Chloe' : 'Bonnie'), 'suggestion', 'data-value="' + esc(prompt.replaceAll('Bonnie', data.baby ? 'Chloe' : 'Bonnie')) + '"')).join('') + '</section>';
+  const tabs = [
+    ['mvp', 'Home', 'home'], ['device', 'Device', 'device'], ['community', 'Community', 'community'], ['me', 'Me', 'me'],
+  ];
+  return '<div class="split-tabbar"><nav class="tabbar" aria-label="Main navigation">' + tabs.map(([key, name, asset]) =>
+    '<button data-action="page" data-value="' + key + '" ' + (key === 'community' || key === 'me' ? 'disabled' : key === selected ? 'aria-current="page"' : '') + '>' +
+    icon(asset + (key === selected ? '-active' : '')) + '<span>' + name + '</span></button>').join('') + '</nav><a href="#v1/cozie" class="cozie-tab" aria-label="Cozie AI" ' +
+    (selected === 'ai' ? 'aria-current="page"' : '') + '><img alt="" src="assets/v1/8e99f3c102981aa7022d742e.png"></a></div>';
 }
 function quickActions() {
   const actions = [
@@ -222,6 +226,9 @@ function planCard(kind) {
     button('open-plan', labels[plan.status], 'primary', 'data-value="' + kind + '"' + (plan.status === 'generating' ? ' disabled' : '')) +
     (plan.status === 'ready' ? button('plan-data', 'View Data', 'secondary', 'data-value="' + kind + '"') : '') + '</section>';
 }
+function recordDateLabel(record) {
+  return record.date ? new Date(record.date + 'T12:00:00').toLocaleDateString('en-US',{ month:'short', day:'numeric' }) : 'Mar 12';
+}
 function recordCard(keys) {
   return '<div class="record-group">' + keys.map(key => {
     const record = recordById(key);
@@ -229,18 +236,23 @@ function recordCard(keys) {
     const spec = recordTypes.find(item => item.name === record.type);
     return '<button class="record-card ' + (record.deleted ? 'deleted' : '') + (viewRecordIds.has(key) ? ' changed' : '') + '" data-action="record" data-value="' + key + '">' +
       '<span class="record-icon ' + (spec.icon === 'timer' || spec.icon === 'sleep' ? 'violet' : record.type === 'Feeding' ? 'gold' : '') + '">' + icon(record.type === 'Pumping' ? 'pumping' : spec.icon) + '</span>' +
-      '<span><small>' + record.type + '</small><strong>Mar 12, ' + esc(record.at) + '</strong><span>' + esc(record.value) + '</span></span>' + icon('chevron-right') + '</button>';
+      '<span><small>' + record.type + '</small><strong>' + recordDateLabel(record) + ', ' + esc(record.at) + '</strong><span>' + esc(record.value) + '</span></span>' + icon('chevron-right') + '</button>';
   }).join('') + '</div>';
 }
 function answerActions(message) {
+  const source = message.sources && !message.markdown ? sourcePdfs.feeding : null;
   return '<div class="answer-actions">' + action('copy', 'Copy response', 'copy', 'icon-button', 'data-value="' + message.id + '"') +
     action('like', 'Like response', 'like', 'icon-button ' + (message.vote === 'like' ? 'selected' : ''), 'data-value="' + message.id + '" aria-pressed="' + (message.vote === 'like') + '"') +
     action('dislike', 'Dislike response', 'dislike', 'icon-button ' + (message.vote === 'dislike' ? 'selected' : ''), 'data-value="' + message.id + '" aria-pressed="' + (message.vote === 'dislike') + '"') +
     action('read', state.reading === message.id ? 'Stop reading' : 'Read response aloud', 'volume', 'icon-button ' + (state.reading === message.id ? 'selected' : ''), 'data-value="' + message.id + '"') +
     action('regenerate', 'Regenerate response', 'retry', 'icon-button', 'data-value="' + message.id + '"') +
-    (message.sources ? button('sources', 'Sources ↗', 'source-chip') : '') + '</div>' +
+    (source ? sourcePdfMarkup(source,'Sources ↗','source-chip') : '') + '</div>' +
     '<div class="answer-meta">' + icon('reply-mascot') +
     (message.sources || message.safety === 'notice' ? '<small>For information purpose only.<br>Not medical advice.</small>' : '') + '</div>';
+}
+function sourcePdfMarkup(source,label,css) {
+  return '<a href="' + esc(source.url) + '" target="_blank" rel="noopener noreferrer" class="' + css +
+    '" aria-label="' + esc(source.publisher + ' · ' + source.title + ' (PDF)') + '">' + esc(label) + '</a>';
 }
 function markdown(lang) {
   const zh = lang === 'zh';
@@ -288,7 +300,7 @@ function messagesMarkup() {
       ' ' + stamp.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
     return (message.role === 'user' && stamp && (changedDay || (!previous && state.restoredThread)) ? '<time class="chat-timestamp">' + label + '</time>' : '') + renderMessage(message);
   }).join('');
-  return older + (messages.length ? rendered : pending ? '' : greeting()) +
+  return older + rendered +
     (pending ? '<article class="message assistant-message process"><span class="spinner"></span><div role="status">' + esc(pending.phase) +
       '</div></article>' + (pending.partial ? renderMessage({ text: pending.partial, streaming: true }) : '') : '');
 }
@@ -298,19 +310,62 @@ function aiPage() {
     '<button class="jump-latest round" data-action="jump-latest" aria-label="Jump to latest message" hidden>↓</button>' +
     composer() + (state.multimodal || (state.entry && !state.longLayout) ? '<div class="home-indicator"></div>' : tabBar());
 }
+function fitDevice() {
+  const viewportHeight = window.visualViewport?.height || innerHeight;
+  const scale = Math.min(document.documentElement.clientWidth / 402, viewportHeight / 874, 1);
+  app.style.setProperty('--device-scale',scale);
+  app.style.setProperty('--device-width',Math.floor(402 * scale) + 'px');
+  app.style.setProperty('--device-height',874 * scale + 'px');
+}
+function devicePage() {
+  return '<div class="air2-chrome" ' + (deviceListVisible ? '' : 'hidden') + '>' +
+    '<div class="air2-host-navigation">' + tabBar('device') + '</div>' +
+    '<div class="home-indicator" aria-hidden="true"></div></div>';
+}
+window.addEventListener('resize',fitDevice);
+window.visualViewport?.addEventListener('resize',fitDevice);
+window.addEventListener('message', event => {
+  if (event.source !== deviceFrame.contentWindow || event.data?.source !== deviceSource) return;
+  if (event.data.type === 'cozie:air2-open-ai') {
+    if (state?.page === 'device') location.hash = 'v1/intro';
+    return;
+  }
+  if (event.data.type !== 'cozie:air2-device-list' || typeof event.data.visible !== 'boolean') return;
+  clearTimeout(deviceFallbackTimer);
+  deviceReady = true;
+  deviceListVisible = event.data.visible;
+  const chrome = app.querySelector('.air2-chrome');
+  if (chrome) chrome.hidden = !deviceListVisible;
+  if (pendingDeviceFrom !== null) {
+    if (pendingDeviceFrom === location.hash) openDevice();
+    pendingDeviceFrom = null;
+  }
+});
+function requestDeviceState() {
+  deviceFrame.contentWindow?.postMessage({ type:'cozie:air2-request-state', canOpenAI:true },'*');
+}
+function loadDevice(entry) {
+  const url = new URL(entry,location.href);
+  url.searchParams.set('cozie','1');
+  deviceSource = url.href;
+  deviceFrame.src = deviceSource;
+}
+deviceFrame.addEventListener('load',requestDeviceState);
+const { localSource,bundledSource } = deviceFrame.dataset;
+const localPreview = location.origin === 'http://127.0.0.1:8766' ? 'http://127.0.0.1:8765/index.html' : null;
+const preferredDevice = location.protocol === 'file:' ? localSource : localPreview;
+if (preferredDevice) {
+  loadDevice(preferredDevice);
+  deviceFallbackTimer = setTimeout(() => loadDevice(bundledSource),1600);
+} else loadDevice(bundledSource);
+fitDevice();
 function hostPage() {
-  const labels = { mvp: 'Hi, Clare', device: 'Device', community: 'Community', me: 'Me', insight: 'Summary & Trend' };
-  const title = labels[state.page] || labels.mvp;
-  const interior = state.page === 'insight'
-    ? '<div class="host-section"><div class="periods">' + ['Day', 'Week', 'Month'].map(period => button('period', period, 'secondary ' + (state.period === period ? 'active' : ''), 'data-value="' + period + '"')).join('') + '</div>' +
-      '<h2>Pumping</h2>' + chart('lactation') + '<div class="skill-card"><h3>AI Insights</h3><p>Today’s logged output is about 70% above your daily average.</p>' +
-      button('insight-chat', 'Chat with Cozie') + '</div></div>'
-    : state.page === 'mvp'
-      ? '<div class="host-section"><p class="muted">Today, May 13th</p><div class="host-hero"><h2>Week 2</h2><p>Postpartum</p>' + icon('mascot', 'mascot') + '</div>' +
-        '<div class="host-grid">' + button('calendar', 'Calendar', 'secondary') + button('insight', 'Summary & Trend', 'secondary') + '</div>' + button('open-ai', 'Chat with Cozie') + '</div>'
-      : '<div class="host-section"><div class="skill-card"><h3>' + title + '</h3><p>Explore your care conversations in Cozie AI.</p>' + button('open-ai', 'Chat with Cozie') + '</div></div>';
-  return '<header class="host-header">' + icon('avatar', 'avatar') + '<h1>' + title + '</h1>' + action('calendar', 'Calendar', 'calendar') + '</header>' +
-    '<section class="host-content">' + interior + '</section>' + tabBar(state.page === 'insight' ? 'mvp' : state.page);
+  const interior = '<div class="host-section"><div class="periods">' + ['Day', 'Week', 'Month'].map(period =>
+    button('period', period, 'secondary ' + (state.period === period ? 'active' : ''), 'data-value="' + period + '"')).join('') + '</div>' +
+    '<h2>Pumping</h2>' + chart('lactation') + '<div class="skill-card"><h3>AI Insights</h3><p>Today’s logged output is about 70% above your daily average.</p>' +
+    button('insight-chat', 'Chat with Cozie') + '</div></div>';
+  return '<header class="host-header">' + icon('avatar', 'avatar') + '<h1>Summary &amp; Trend</h1>' + action('calendar', 'Calendar', 'calendar') + '</header>' +
+    '<section class="host-content" data-page="insight">' + interior + '</section>' + tabBar('mvp');
 }
 function indexPage() {
   return '<div class="scenario-page"><header><a href="#ai">‹ Cozie AI</a><h1>Prototype scenarios</h1><p>Choose a screen or interaction state.</p></header><div class="scenario-list">' +
@@ -374,6 +429,12 @@ function planSheet(sheet) {
     title = kind === 'sleep' ? 'Sleep Data' : 'Pumping Data';
     body = '<div class="periods">' + Object.keys(spec.data).map(key => button('period', key, 'secondary ' + (state.period === key ? 'active' : ''), 'data-value="' + key + '"')).join('') +
       '</div><div class="metrics">' + spec.data[state.period].map(value => '<strong>' + value + '</strong>').join('') + '</div>' + chart(kind);
+  } else if (type === 'plan-checklist') {
+    title = 'AI Lactation Plan';
+    const checklist = plan.workChecklist || [];
+    body = '<h2 class="sheet-heading">Pack for pumping at work</h2><ul class="choices">' +
+      checklist.map(item => '<li>' + (item.checked ? '✓ ' : '') + esc(item.label) + '</li>').join('') + '</ul>';
+    footer = button('close','Return to Chat','secondary');
   } else if (type === 'plan-event') {
     const event = plan.schedule.find(item => item.id === sheet.id);
     title = event ? 'Edit Schedule' : 'Add to Schedule';
@@ -407,7 +468,7 @@ function recordSheet(sheet) {
   const spec = recordTypes.find(item => item.name === record.type);
   return {
     title: 'Log ' + record.type,
-    body: '<h2 class="sheet-heading">Log ' + record.type + '</h2><p class="record-date">Mar 12, ' + esc(record.at) + '</p>' +
+    body: '<h2 class="sheet-heading">Log ' + record.type + '</h2><p class="record-date">' + recordDateLabel(record) + ', ' + esc(record.at) + '</p>' +
       (record.started ? '<div class="running-timer" data-started="' + record.started + '">' + duration(Date.now() - record.started) + '</div>' : '') +
       (record.type === 'Feeding' ? '<div class="feeding-switch"><button data-action="feeding-type" data-value="Breast" aria-pressed="' + record.value.startsWith('Breast') + '">Breast</button><button data-action="feeding-type" data-value="Bottle" aria-pressed="' + record.value.startsWith('Bottle') + '">Bottle</button></div><div class="feeding-art" aria-hidden="true"><strong>' + esc(record.value.match(/\d+/)?.[0] || '120') + '<small> mL</small></strong><span></span></div>' : '') +
       '<form id="record-form"><label>' + spec.label + '<input name="value" required value="' + esc(record.value) + '"></label><label>Time<input name="at" required value="' +
@@ -417,7 +478,31 @@ function recordSheet(sheet) {
     css: 'record-detail' + (record.type === 'Feeding' ? ' feeding' : ''),
   };
 }
+function batchDate(timestamp) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+}
 function calendarSheet() {
+  if (state.calendarDate) {
+    const date = new Date(state.calendarDate + 'T12:00:00');
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const monthLabel = date.toLocaleDateString('en-US',{ month:'short', year:'numeric' });
+    const prefix = state.calendarDate.slice(0,7);
+    const activeDay = state.day || date.getDate();
+    const activeDate = prefix + '-' + String(activeDay).padStart(2,'0');
+    const records = data.records.filter(item => !item.deleted && (item.date || batchDate(item.updated)) === activeDate);
+    const blanks = '<span></span>'.repeat(new Date(year,month,1).getDay());
+    const days = Array.from({length:new Date(year,month + 1,0).getDate()},(_,index) => {
+      const day = index + 1;
+      return button('calendar-day',String(day),'calendar-day ' + (day === activeDay ? 'active' : ''),'data-value="' + day + '"');
+    }).join('');
+    return { title:'Calendar', body:'<div class="calendar"><h2>' + monthLabel + '</h2><div class="calendar-grid">' +
+      ['S','M','T','W','T','F','S'].map(day => '<small>' + day + '</small>').join('') + blanks + days +
+      '</div></div><h3>Care Log</h3>' + (records.length ? recordCard(records.map(item => item.id)) : '<p class="muted">No records yet.</p>'),
+      footer:button('record-types','Add Record') };
+  }
   return { title: 'Calendar', body: '<div class="calendar"><h2>Mar 2026</h2><div class="calendar-grid">' +
     ['S','M','T','W','T','F','S'].map(day => '<small>' + day + '</small>').join('') + Array.from({length: 31}, (_, index) => button('calendar-day', String(index + 1), 'calendar-day ' + ((state.day || 12) === index + 1 ? 'active' : ''), 'data-value="' + (index + 1) + '"')).join('') +
     '</div></div><h3>Care Log</h3>' + (data.records.some(item => !item.deleted) ? recordCard(data.records.filter(item => !item.deleted).map(item => item.id)) : '<p class="muted">No records yet.</p>'),
@@ -434,15 +519,13 @@ function sheetContent(sheet) {
     case 'settings': return { title: 'Settings', body: settingsSheet() };
     case 'babies': return { title: 'Who is this about?', body: '<div class="sheet-list">' + people.map((name, index) =>
       '<button data-action="baby" data-value="' + index + '">' + icon('avatar', 'avatar') + '<span>' + name + '</span>' + (data.baby === index ? '✓' : '') + '</button>').join('') + '</div>', css: 'bottom-sheet' };
-    case 'consent': return confirmation(sheet, 'Agree to Privacy Statement', 'Please review and agree to our Privacy Statement before getting started.', 'Agree & Continue');
     case 'privacy': return { title: 'Privacy Statement', body: '<p>This prototype stores sample conversations, plans and care records in this browser. Attachment previews are available in this browser session.</p>', footer: button('close', 'Done'), css: 'compact' };
     case 'disclaimer': return { title: 'Medical Disclaimer', body: '<p>For information purpose only. Not medical advice.</p>', footer: button('close', 'Done'), css: 'compact' };
     case 'reset': return confirmation(sheet, 'Reset Cozie memory?', 'This will clear everything Cozie has learned about you. Your saved conversations will not be deleted.', 'Reset');
     case 'delete-history': return confirmation(sheet, 'Delete chat history?', 'This will permanently delete all your saved conversations. Cozie’s memory will not be reset.', 'Delete');
     case 'delete-thread': return confirmation(sheet, 'Delete this conversation?', 'This conversation will be permanently deleted from your history. This action can’t be undone.', 'Delete');
     case 'delete-record': return confirmation(sheet, 'Delete this record?', 'The record will be removed from your care log.', 'Delete');
-    case 'sources': return { title: 'Sources', body: '<div class="sheet-list"><button data-action="source-detail"><span>HealthyChildren.org<small>Milk intake</small></span>' + icon('chevron-right') + '</button></div>', css: 'bottom-sheet' };
-    case 'source-detail': return { title: 'Milk intake', body: '<p>Milk intake is usually assessed through feeding patterns, swallowing, diaper output, and growth over time.</p><p class="muted">HealthyChildren.org</p>', css: 'bottom-sheet' };
+    case 'sources': return { title: 'Sources', body: '<p>' + sourcePdfMarkup(sourcePdfs.feeding,'Start for Life · Breastfeeding (PDF) ↗','source-chip') + '</p>', css: 'bottom-sheet' };
     case 'feedback': return { title: 'Feedback', body: '<form id="feedback-form"><label>Select the issue<select name="issue" required><option value="">None</option><option>Incorrect information</option><option>Not helpful</option><option>Inappropriate content</option><option>Other</option></select></label>' +
       '<label class="sr-only" for="feedback-text">Share your detailed suggestions</label><div class="feedback-text"><textarea id="feedback-text" name="feedback" maxlength="500" placeholder="Share your detail suggestions (optional)">' + esc(state.feedback) +
       '</textarea><span id="feedback-count">' + state.feedback.length + '/500</span></div></form>',
@@ -491,13 +574,18 @@ function render({ bottom = false, top = false } = {}) {
   const isIndex = state.page === 'scenarios';
   document.body.classList.toggle('showing-index', isIndex);
   document.title = isIndex ? 'Prototype scenarios · Cozie AI' : 'Cozie AI';
-  const main = isIndex ? indexPage() : browserStatus() +
-    (state.page === 'ai' ? (!data.consent ? onboarding() : aiPage()) : hostPage());
+  const onDevice = state.page === 'device';
+  app.classList.toggle('air2-mode',onDevice);
+  deviceFrame.inert = !onDevice;
+  deviceFrame.tabIndex = onDevice ? 0 : -1;
+  deviceFrame.setAttribute('aria-hidden',String(!onDevice));
+  const main = onDevice ? devicePage() : isIndex ? indexPage() : CozieStatusBar.markup() +
+    (state.page === 'ai' ? aiPage() : hostPage());
   app.classList.toggle('scenario-mode', isIndex);
   app.classList.toggle('entry-mode', state.page === 'ai' && state.entry === true);
   app.classList.toggle('media-mode', state.page === 'ai' && state.multimodal === true);
   app.classList.toggle('plan-overlay', Boolean(state.sheet?.type.startsWith('plan-')));
-  app.innerHTML = '<div class="surface" ' + (dialogKey ? 'inert' : '') + '>' + main + '</div>' +
+  appContent.innerHTML = '<div class="surface" ' + (dialogKey ? 'inert' : '') + '>' + main + '</div>' +
     '<div id="toast" role="status" aria-live="polite" ' + (state.notice ? '' : 'hidden') + '>' + esc(state.notice) + '</div>' +
     dialogMarkup() + previewMarkup();
   if (state.preview && state.sheet) {
@@ -515,6 +603,7 @@ function render({ bottom = false, top = false } = {}) {
   if (dialogKey && dialogKey === lastDialog && !state.preview) app.querySelector('.sheet-body').scrollTop = sheetScroll;
   lastDialog = dialogKey;
   layoutDraft();
+  if (state.page !== 'ai' && !isIndex) window.dispatchEvent(new Event('cozie:host-rendered'));
 }
 function updateJumpButton() {
   const conversation = app.querySelector('#conversation');
@@ -848,14 +937,8 @@ function handleAction(actionName, value, element) {
       const latest = thread()?.messages.findLast(item => item.role === 'assistant' && item.text);
       return latest ? readMessage(latest) : toast('Read aloud is available on completed replies.');
     }
-    case 'carousel': state.carousel = (state.carousel + 1) % 3; return render();
-    case 'start':
-      if (!state.agreed) return showSheet('consent');
-      data.consent = true; save();
-      if (state.pendingInsight) return openInsight();
-      return render({ top: true });
     case 'close': return closeSheet();
-    case 'history': case 'settings': case 'babies': case 'privacy': case 'disclaimer': case 'sources': case 'source-detail': case 'help':
+    case 'history': case 'settings': case 'babies': case 'privacy': case 'disclaimer': case 'sources': case 'help':
       return showSheet(actionName);
     case 'new': return newChat();
     case 'baby': data.baby = Number(value); save(); return closeSheet();
@@ -868,10 +951,6 @@ function handleAction(actionName, value, element) {
     case 'confirm-history': return showSheet('delete-history');
     case 'delete-record': return showSheet('delete-record', { id: value });
     case 'confirm':
-      if (sheet.type === 'consent') {
-        data.consent = true;
-        if (state.pendingInsight) return openInsight();
-      }
       if (sheet.type === 'reset') { data.baby = 0; toast('Cozie memory reset.'); }
       if (sheet.type === 'delete-history') {
         stopReading(); ++attempt; state.turn = null; data.threads = []; data.current = null; state.thread = null;
@@ -962,7 +1041,14 @@ function handleAction(actionName, value, element) {
     }
     case 'record-types': case 'calendar': return showSheet(actionName);
     case 'calendar-day': state.day = Number(value); return render();
-    case 'add-record': return showSheet('record', { id: createCalendarDraft(value) });
+    case 'add-record': {
+      const recordId = createCalendarDraft(value);
+      if (state.calendarDate) {
+        const date = state.day || Number(state.calendarDate.slice(8));
+        recordById(recordId).date = state.calendarDate.slice(0,8) + String(date).padStart(2,'0');
+      }
+      return showSheet('record', { id:recordId });
+    }
     case 'feeding-type': {
       const record = recordById(sheet.id);
       record.value = value + '   ' + (record.value.match(/\d+\s*(?:mL|oz)/i)?.[0] || '120 mL');
@@ -1011,13 +1097,10 @@ function handleAction(actionName, value, element) {
     case 'voice-send': return voiceProgress('sending');
     case 'cancel-voice': ++state.voiceToken; state.voice = null; state.listeningUntil = null; return render();
     case 'insight': state.period = 'Day'; return changePage('insight');
-    case 'insight-chat':
-      if (!data.consent) { state.pendingInsight = true; return changePage('ai'); }
-      return openInsight();
+    case 'insight-chat': return openInsight();
   }
 }
 function openInsight() {
-  state.pendingInsight = false;
   state.page = 'ai';
   state.sheet = null;
   append('AI Insights', { text: 'Today’s logged output is about 70% above your daily average.', follow: ['Why is my output higher today?', 'Review today’s pumping sessions', 'Compare with my weekly trend'] });
@@ -1055,7 +1138,6 @@ app.addEventListener('input', event => {
 });
 app.addEventListener('change', event => {
   const target = event.target;
-  if (target.id === 'consent') state.agreed = target.checked;
   if (target.id === 'memory') { data.memory = target.checked; save(); render(); app.querySelector('#memory')?.focus(); }
   if (target.name === 'issue') app.querySelector('.feedback-submit').disabled = !target.value;
   if (target.classList.contains('file-picker')) addFiles(target.files);
@@ -1133,13 +1215,6 @@ document.addEventListener('keydown', event => {
 
 function scenario(key) {
   state.demo = true;
-  data.consent = true;
-  if (key === 'welcome' || key === 'consent') {
-    data.consent = false;
-    if (key === 'consent') state.sheet = { type: 'consent' };
-    return;
-  }
-  if (key === 'home') return;
   if (key === 'reminder') { state.notice = 'Time to feed in 30 min'; return; }
   if (key === 'history-scroll') {
     const current = rememberThread();
@@ -1158,7 +1233,6 @@ function scenario(key) {
     state.thread = null; data.current = null;
     state.sheet = { type: key }; return;
   }
-  if (key === 'mvp') { state.page = 'mvp'; return; }
   if (key === 'mvp-entry') { state.entry = true; return; }
   if (key === 'insight') { state.page = 'insight'; return; }
   if (key === 'typing') { state.draft = 'How do I know if my baby is getting enough milk during breastfeeding?'; return; }
@@ -1249,6 +1323,7 @@ function scenario(key) {
   if (key === 'feedback' || key === 'sources') state.sheet = { type: key, id: thread().messages.at(-1).id };
 }
 function route() {
+  if (pendingDeviceFrom !== null && pendingDeviceFrom !== location.hash) pendingDeviceFrom = null;
   stopReading();
   ++attempt;
   ++viewVersion;
@@ -1264,6 +1339,7 @@ function route() {
   lastDialog = null;
   focusReturn = null;
   if (hash === 'scenarios') state.page = 'scenarios';
+  if (hash === 'device') state.page = 'device';
   if (demo) scenario(hash.slice(6));
   render({ top: true });
 }
@@ -1295,3 +1371,81 @@ setInterval(() => {
   for (const counter of app.querySelectorAll('[data-started]')) counter.textContent = duration(Date.now() - Number(counter.dataset.started));
 }, 1000);
 route();
+
+function careTimeKey(value) {
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!match) return value.trim().toLowerCase();
+  const [,hours,minutes,period] = match;
+  return (period ? +hours % 12 + (period.toUpperCase() === 'PM' ? 12 : 0) : +hours) * 60 + +minutes;
+}
+window.addEventListener('cozie:v1-legacy', event => {
+  const { action, text: payload, records, batchId } = event.detail;
+  state.demo = false;
+  if (action === 'save-work-checklist') {
+    const { items, checked } = event.detail;
+    const plan = planState('lactation');
+    const previous = plan.workChecklist;
+    plan.workChecklist = items.map((label,index) => ({ label, checked:checked.includes(index) }));
+    try {
+      localStorage.setItem(storeKey,JSON.stringify(data));
+      event.detail.saved = true;
+    } catch { plan.workChecklist = previous; }
+    return;
+  }
+  if (action === 'reset-walkthrough-batch') {
+    data.records = data.records.filter(record => !record.walkthrough);
+    save();
+    return;
+  }
+  if (action === 'save-batch') {
+    const { date } = event.detail;
+    const original = data.records.slice();
+    const saved = [];
+    const skipped = [];
+    for (const row of records) {
+      const duplicate = data.records.find(record => !record.deleted && record.type === row.type &&
+        (record.date || batchDate(record.updated)) === date && careTimeKey(record.at) === careTimeKey(row.at) &&
+        (record.loggedBy || record.source || record.external || record.value === row.value));
+      if (duplicate) {
+        skipped.push({ type:row.type, at:row.at, by:duplicate.loggedBy || duplicate.source ||
+          (duplicate.external ? 'another caregiver' : 'you') });
+      } else {
+        const record = makeRecord(row.type,row.value,row.at);
+        Object.assign(record,{ date, batchId, attachmentSource:row.source, walkthrough:event.detail.walkthrough || undefined });
+        saved.push({ type:row.type });
+      }
+    }
+    try {
+      localStorage.setItem(storeKey,JSON.stringify(data));
+      event.detail.result = { saved, skipped };
+    } catch { data.records = original; }
+    return;
+  }
+  if (action === 'undo-batch') {
+    const original = data.records;
+    data.records = data.records.filter(record => record.batchId !== batchId);
+    try {
+      localStorage.setItem(storeKey,JSON.stringify(data));
+      event.detail.undone = true;
+    } catch { data.records = original; }
+    return;
+  }
+  save();
+  if (action === 'new') return newChat();
+  if (action === 'calendar') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(payload)) {
+      state.calendarDate = payload;
+    }
+    state.calendarReturn = event.detail.returnTo || '#v1/nudge';
+    return showSheet('calendar');
+  }
+  if (action === 'work-checklist') {
+    state.checklistReturn = event.detail.returnTo || '#v1/chat';
+    return showSheet('plan-checklist',{ kind:'lactation' });
+  }
+  if (action === 'voice') return showSheet('voice');
+  if (action === 'settings') return showSheet('settings');
+  if (action === 'device') return openDevice();
+  if (action === 'chat' && payload) return sendMessage(payload);
+  render();
+});
