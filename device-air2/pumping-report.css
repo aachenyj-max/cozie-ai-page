@@ -34,6 +34,7 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 .report-duration {font-size:12px}
 .report-duration b {margin-left:6px;color:#97002d;font-weight:500}
 .report-sides {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px}
+.report-sides:has(> :only-child),.report-edit-fields:has(> :only-child) {grid-template-columns:minmax(0,1fr)}
 .report-side {
   position:relative;
   display:grid;
@@ -44,7 +45,7 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
   --ring-mid:#d76381;
 }
 .report-side.r {--ring-edge:#ffb8c4;--ring-mid:#f5a2b5}
-.report-side.r::before {
+.report-side + .report-side.r::before {
   content:"";position:absolute;left:0;top:16%;height:48%;width:1px;background:#e9dfe3;
 }
 .report-side-ring {
@@ -197,3 +198,24 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 }
 
 .report-stage.report-stage-no-milk {grid-template-columns:minmax(0,1fr) 42px 52px}
+
+.report-pattern-heading { display:flex; align-items:center; gap:6px; }
+.report-ai-sparkle { display:block; flex:none; }
+.report-stages-title { align-items:center; gap:8px; margin-bottom:12px; }
+.report-stages-title h2 { margin-bottom:0; }
+.air2-report .report-save-program {
+  position:relative; display:grid; place-items:center; isolation:isolate;
+  min-width:148px; min-height:28px; padding:0 12px; border:0; border-radius:14px;
+  overflow:hidden; background:#f6a5b1; color:#770523; box-shadow:0 4px 12px #0000001f;
+  font:500 12px/18px var(--font); cursor:pointer; touch-action:none; user-select:none;
+}
+.report-save-program::before {
+  content:""; position:absolute; z-index:-1; inset:0; background:#eb8e9b;
+  transform:scaleX(0); transform-origin:left; pointer-events:none;
+}
+.report-save-program.is-holding::before { animation:report-program-hold var(--hold-time) linear forwards; }
+.report-save-program:focus-visible { outline:2px solid #97002d; outline-offset:2px; }
+@keyframes report-program-hold { to { transform:scaleX(1); } }
+@media (prefers-reduced-motion:reduce) {
+  .report-save-program.is-holding::before { animation:none; transform:scaleX(1); }
+}

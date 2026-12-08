@@ -5,11 +5,16 @@
   const names = {stimulation:'Stimulation', expression:'Expression', mixed:'Mixed'};
   const methods = {auto:'Auto Switch', manual:'Manual', preset:'Program'};
   const sides = ['l','r'];
+  const singleSide = r => r.pumpedSides.length === 1 ? r.pumpedSides[0] : null;
+  const reportSides = r => singleSide(r) ? r.pumpedSides : sides;
   const colors = {l:'#97002d', r:'#f2a9bb'};
   const sideLabel = k => k === 'l' ? 'Left' : 'Right';
   const amount = n => Number(n).toFixed(2);
   const clock = n => time(Math.floor(Math.max(0, n)));
+  const sparkle = '<img class="report-ai-sparkle" src="./assets/report-ai-sparkle.svg" alt="">';
+  const rhythmHoldMs = 2000;
   let trace, pending, report, overlay, edit = false, exporting = false;
+  let rhythmHold;
 
   function readings(s) {
     return {l:Math.max(0, Number(s.milkL)||0), r:Math.max(0, Number(s.milkR)||0)};
@@ -25,15 +30,24 @@
   function start(s) {
     pending = null;
     const milk = readings(s);
+    const model = window.Air2PumpModels.current();
     trace = {
-      startedAt:Date.now(), model:window.Air2PumpModels.current().name, elapsed:0, milk,
+      startedAt:Date.now(), model:model.name, supportsPrograms:model.programs===true, elapsed:0, milk,
       samples:[{t:0,l:0,r:0}], segments:[], events:[], activeEvent:null,
+      pumpedSides:new Set(),
       current:stageAt(s, 0, milk)
     };
   }
   function sample(s, measured = false, sampleTime = s.timer) {
     if (!s.running || s.modal === 'fit') return;
     if (!trace || s.timer < trace.elapsed) start(s);
+    if (!s.paused) {
+      for (const side of sides) {
+        if (trace.model === 'M5 Smart' ? window.M5Control.sideActive(side) : !s.stoppedSides?.[side]) {
+          trace.pumpedSides.add(side);
+        }
+      }
+    }
     const t = Math.max(0, Number(sampleTime)||0);
     const milk = readings(s);
     if (measured && t > trace.elapsed) {
@@ -92,6 +106,8 @@
   }
   function snapshot() {
     const milk=readings(state);
+    const pumpedSides=[...trace.pumpedSides];
+    if (pumpedSides.length===1) milk[pumpedSides[0]==='l'?'r':'l']=0;
     const elapsed=Math.max(trace.elapsed, Number(state.timer)||0);
     const segments=[...trace.segments];
     if (trace.current) {
@@ -103,8 +119,8 @@
     const metrics=Object.fromEntries(sides.map(k=>[k,{
       volume:milk[k], peak:trace.samples.reduce((max,p)=>Math.max(max,p[k]),0)
     }]));
-    return {startedAt:trace.startedAt, model:trace.model, elapsed, duration:elapsed, segments, samples:trace.samples,
-      sides:metrics, letdowns, original:milk, valid:milk.l+milk.r>0 || elapsed>300};
+    return {startedAt:trace.startedAt, model:trace.model, supportsPrograms:trace.supportsPrograms, elapsed, duration:elapsed, segments, samples:trace.samples,
+      sides:metrics, pumpedSides, letdowns, original:milk, valid:milk.l+milk.r>0 || elapsed>300};
   }
   function total(r) { return r.sides.l.volume+r.sides.r.volume; }
   function percentage(r, k) {
@@ -117,12 +133,13 @@
   const eventRange=event=>clock(event.start)+'–'+clock(event.end);
   function svgChart(r, width=336, plotHeight=172) {
     const pad=chartPadding, end=Math.max(1,r.elapsed);
-    const max=Math.ceil(Math.max(.1,r.sides.l.peak,r.sides.r.peak)*10)/10;
+    const visibleSides=reportSides(r);
+    const max=Math.ceil(Math.max(.1,...visibleSides.map(k=>r.sides[k].peak))*10)/10;
     const x=t=>pad.l+t/end*(width-pad.l-pad.r);
     const y=v=>plotHeight-pad.b-v/max*(plotHeight-pad.t-pad.b);
     const plot=[0,.5,1].map(f=>`<line x1="${pad.l}" y1="${y(max*f)}" x2="${width-pad.r}" y2="${y(max*f)}" stroke="#eae2df" stroke-dasharray="3 4"/>
       <text x="${pad.l-7}" y="${y(max*f)+3}" text-anchor="end">${amount(max*f)}</text>`).join('');
-    const curves=sides.map(k=>{
+    const curves=visibleSides.map(k=>{
       const points=r.samples.map((p,i)=>`${i?'L':'M'}${x(p.t).toFixed(2)},${y(p[k]).toFixed(2)}`).join(' ');
       const peaks=r.letdowns.map(event=>event.sides[k]).filter(e=>e.peak>0).map(e=>`<line x1="${x(e.peakAt)}" y1="${y(e.peak)}" x2="${x(e.peakAt)}" y2="${y(0)}" stroke="${colors[k]}" opacity=".45" stroke-dasharray="3 3"/>
         <circle cx="${x(e.peakAt)}" cy="${y(e.peak)}" r="3" fill="${colors[k]}" stroke="white"/>`).join('');
@@ -130,7 +147,7 @@
     }).join('');
     const axis=[0,.5,1].map(f=>`<text x="${x(end*f)}" y="${plotHeight-9}" text-anchor="${f===0?'start':f===1?'end':'middle'}">${clock(r.elapsed*f)}</text>`).join('');
     const height=plotHeight;
-    const markup=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" fill="#96838a" font-family="Arial,sans-serif" font-size="9" role="img" aria-label="This session's left and right milk flow in oz per minute"><text x="${pad.l}" y="10">oz/min</text>${plot}${curves}${axis}</svg>`;
+    const markup=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" fill="#96838a" font-family="Arial,sans-serif" font-size="9" role="img" aria-label="${visibleSides.map(sideLabel).join(' and ')} milk flow in ounces per minute"><text x="${pad.l}" y="10">oz/min</text>${plot}${curves}${axis}</svg>`;
     return {markup,height,plotHeight};
   }
 
@@ -140,7 +157,7 @@
       <div class="report-total-row"><strong>${amount(total(r))} <small>oz</small></strong>
         <button type="button" data-report="edit" class="report-edit-button" aria-label="Edit session"><img src="./assets/figma-review-r2/lactation-edit.svg" alt=""></button></div>
       <div class="report-duration">Session duration <b>${clock(r.duration)}</b></div>
-      <div class="report-sides">${sides.map(k=>{
+      <div class="report-sides">${reportSides(r).map(k=>{
         const share=percentage(r,k);
         return `<div class="report-side ${k}">
           <div class="report-side-ring" style="--share:${share??0}">
@@ -164,18 +181,22 @@
     return r.letdowns.map((event,index)=>`<details class="report-letdown" aria-label="Let-down ${index+1}">
       <summary><span class="report-letdown-number">${index+1}</span><h3>Let-down ${index+1} <span>${eventRange(event)}</span></h3>
         ${eventStatus(event)?'<small>'+eventStatus(event)+'</small>':''}<span class="report-letdown-chevron" aria-hidden="true"></span></summary>
-      <table><thead><tr><td></td><th scope="col">Left</th><th scope="col">Right</th></tr></thead>
+      <table><thead><tr><td></td>${reportSides(r).map(k=>`<th scope="col">${sideLabel(k)}</th>`).join('')}</tr></thead>
         <tbody>${eventRows.map(([label,unit,key])=>`<tr><th scope="row">${label} <small>${unit}</small></th>
-          ${sides.map(k=>`<td>${eventValue(event,k,key)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+          ${reportSides(r).map(k=>`<td>${eventValue(event,k,key)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </details>`).join('');
   }
   function stages(r) {
+    const visibleSides=reportSides(r);
+    const programButton=r.supportsPrograms ? `<button type="button" class="report-save-program" data-report="rhythm"
+      title="Hold for two seconds" aria-description="Hold the button for two seconds to save this session as a program."
+      style="--hold-time:${rhythmHoldMs}ms" ${r.saved||!r.segments.length?'disabled':''}><span>${r.saved?'Saved':'Save as Customize'}</span></button>` : '';
     return `<section class="report-section">
-      <div class="report-section-title"><h2>Session stages</h2>${r.valid&&r.segments.length?'<button type="button" data-report="rhythm" '+(r.saved?'disabled':'')+'>'+(r.saved?'Saved':'Save rhythm')+'</button>':''}</div>
+      <div class="report-section-title report-stages-title"><h2>Session stages</h2>${r.model==='M5 Smart'?sparkle:''}${programButton}</div>
       <div class="report-stages-track">${r.segments.map(s=>`<i class="${s.mode}" style="flex:${s.duration}"></i>`).join('')}</div>
       <div class="report-stage report-stage-head${r.model==='M5 Smart'?' report-stage-no-milk':''}"><span>Mode / method</span><span>Level</span><span>Duration</span>${r.model==='M5 Smart'?'':'<span>Milk · oz</span>'}</div>
       ${r.segments.map(s=>`<div class="report-stage${r.model==='M5 Smart'?' report-stage-no-milk':''}"><div><b><i class="${s.mode}"></i>${names[s.mode]}</b><small>${methods[s.method]} · ${clock(s.start)}</small></div>
-        <div class="report-stage-levels"><span>L ${s.levels.l}</span><span>R ${s.levels.r}</span></div><b>${clock(s.duration)}</b>${r.model==='M5 Smart'?'':'<b>'+amount(s.l+s.r)+'</b>'}</div>`).join('')||'<p class="report-muted">No pumping time recorded.</p>'}
+        <div class="report-stage-levels">${visibleSides.map(k=>`<span>${k.toUpperCase()} ${s.levels[k]}</span>`).join('')}</div><b>${clock(s.duration)}</b>${r.model==='M5 Smart'?'':'<b>'+amount(visibleSides.reduce((sum,k)=>sum+s[k],0))+'</b>'}</div>`).join('')||'<p class="report-muted">No pumping time recorded.</p>'}
       ${r.edited && r.model!=='M5 Smart'?'<p class="report-muted">The curve and stage milk reflect the original measurements.</p>':''}
     </section>`;
   }
@@ -204,7 +225,7 @@
           <button type="button" class="report-edit-close" data-report="cancel" aria-label="Close editor">×</button>
         </header>
         <form>
-          <div class="report-edit-fields">${sides.map(k=>`<label>${sideLabel(k)}
+          <div class="report-edit-fields">${reportSides(r).map(k=>`<label>${sideLabel(k)}
             <span class="report-edit-amount"><input type="number" inputmode="decimal" name="${k}"
               min="0" max="${capacity}" step="0.01" required value="${amount(r.sides[k].volume)}"><small>oz</small></span>
           </label>`).join('')}</div>
@@ -290,7 +311,7 @@
       <span>${date}</span><button type="button" data-report="export" aria-label="Export report image">↗</button></header>
       <div class="report-scroll">${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
         ${summary(r)}
-        ${chart ? `<section class="report-section"><div class="report-section-title"><h2>Pumping pattern</h2><span class="report-legend"><i class="report-dot l"></i>L <i class="report-dot r"></i>R</span></div>
+        ${chart ? `<section class="report-section"><div class="report-section-title"><h2 class="report-pattern-heading">Pumping pattern${sparkle}</h2><span class="report-legend">${reportSides(r).map(k=>`<i class="report-dot ${k}"></i>${k.toUpperCase()}`).join(' ')}</span></div>
           <div class="report-pattern-card">
             <div class="report-chart">${chart.markup}<div class="report-chart-line" hidden style="top:${chartPadding.t/chart.height*100}%;height:${(chart.plotHeight-chartPadding.b-chartPadding.t)/chart.height*100}%"></div><div class="report-chart-tip" role="status" hidden></div></div>
             ${r.letdowns.length ? letdownDetails(r) : ''}
@@ -318,7 +339,7 @@
       const flow=k=>previous[k]+(next[k]-previous[k])*ratio;
       const left=(34+290*f)/336*100;
       line.style.left=left+'%'; tip.style.left=Math.max(22,Math.min(78,left))+'%';
-      tip.innerHTML=`<b>${clock(elapsed)}</b><span>L ${amount(flow('l'))} · R ${amount(flow('r'))} oz/min</span>`;
+      tip.innerHTML=`<b>${clock(elapsed)}</b><span>${reportSides(report).map(k=>k.toUpperCase()+' '+amount(flow(k))).join(' · ')} oz/min</span>`;
       line.hidden=tip.hidden=false;
     }
     svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer=e.pointerId;svg.setPointerCapture(pointer);show(e);});
@@ -331,7 +352,7 @@
       duration:clock(s.duration), seconds:s.duration, suction:String(s.levels.l), speed:String(s.speed), levels:{...s.levels}}));
   }
   function saveRhythm() {
-    if (!report.valid || report.saved || !report.segments.length || !Array.isArray(state.rrCreatedRecords)) return;
+    if (!report?.supportsPrograms || report.saved || !report.segments.length || !Array.isArray(state.rrCreatedRecords)) return;
     const records=state.rrCreatedRecords;
     let index=1;
     while (records.some(r=>r.name==='My rhythm '+index)) index++;
@@ -339,20 +360,46 @@
     records.unshift({id:'report-rhythm-'+report.startedAt,name:'My rhythm '+index,duration:clock(report.elapsed),
       description:'Recorded from a pumping session',source:'',parts:phases.map(p=>[p.kind,p.seconds]),phases});
     report.saved=true;
-    render();
+    const button=overlay.querySelector('[data-report="rhythm"]');
+    button.firstElementChild.textContent='Saved';
+    button.disabled=true;
   }
+
+  function cancelRhythmHold() {
+    if (!rhythmHold) return;
+    clearTimeout(rhythmHold.timer);
+    rhythmHold.button.classList.remove('is-holding');
+    rhythmHold=null;
+  }
+
+  function beginRhythmHold(button, input) {
+    if (!button || button.disabled || rhythmHold) return false;
+    button.classList.add('is-holding');
+    const timer=setTimeout(()=>{
+      cancelRhythmHold();
+      saveRhythm();
+    },rhythmHoldMs);
+    rhythmHold={button,input,timer};
+    return true;
+  }
+
   function done() {
+    cancelRhythmHold();
     const save=root.querySelector('.v4-overlay .v4-save[data-v4="save"]');
     state.milkL=report.sides.l.volume; state.milkR=report.sides.r.volume;
     if (report.valid) {
       state.rrConclusionPhases=rhythmPhases();
       state.rrConclusionDuration=clock(report.duration);
     }
-    const valid=report.valid;
+    const {valid,duration,pumpedSides}=report;
     report=trace=null; edit=false;
     overlay.remove(); overlay=null;
     for(const child of root.children) child.inert=false;
-    if (valid && save) save.click();
+    if (valid && save) {
+      save.click();
+      const record=state.air2SessionHistory?.find(item=>item.id===state.air2ActiveSessionId);
+      if (record) Object.assign(record,{duration,pumpedSides});
+    }
     else {state.modal=null;state.page='home';v4View();}
   }
 
@@ -377,7 +424,8 @@
       text(new Date(r.startedAt).toLocaleString(),56,106,20,'#68525d');
       text(amount(total(r))+' oz',56,180,56,'#97002d');
       text('Session duration '+clock(r.duration),56,225);
-      for (const [i,k] of sides.entries()) {
+      const visibleSides=reportSides(r);
+      for (const [i,k] of visibleSides.entries()) {
         const x=56+i*370;
         text(sideLabel(k)+' · '+amount(r.sides[k].volume)+' oz',x,280,26,colors[k]);
       }
@@ -394,18 +442,20 @@
         const y=detailsTop+i*158;
         const status=eventStatus(event);
         text('Let-down '+(i+1)+' · '+eventRange(event)+(status?' · '+status:''),56,y+22,24);
-        text('Left',440,y+48,19,colors.l);
-        text('Right',623,y+48,19,'#845066');
+        visibleSides.forEach((k,j)=>text(sideLabel(k),440+j*183,y+48,19,k==='l'?colors.l:'#845066'));
         eventRows.forEach(([label,unit,key],j)=>{
           const row=y+74+j*24;
           text(label+' · '+unit,56,row,19,'#68525d');
-          text(eventValue(event,'l',key),440,row,20);
-          text(eventValue(event,'r',key),623,row,20);
+          visibleSides.forEach((k,column)=>text(eventValue(event,k,key),440+column*183,row,20));
         });
       });
       }
       text('Session stages',56,stagesTop,28);
-      r.segments.forEach((s,i)=>text(names[s.mode]+' · '+methods[s.method]+' · L '+s.levels.l+' / R '+s.levels.r+' · '+clock(s.duration)+(r.model==='M5 Smart'?'':' · '+amount(s.l+s.r)+' oz'),56,stagesTop+45+i*50,20));
+      r.segments.forEach((s,i)=>{
+        const levels=visibleSides.map(k=>k.toUpperCase()+' '+s.levels[k]).join(' / ');
+        const milk=visibleSides.reduce((sum,k)=>sum+s[k],0);
+        text(names[s.mode]+' · '+methods[s.method]+' · '+levels+' · '+clock(s.duration)+(r.model==='M5 Smart'?'':' · '+amount(milk)+' oz'),56,stagesTop+45+i*50,20);
+      });
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if (!blob) throw new Error('PNG unavailable');
       const download=URL.createObjectURL(blob);
@@ -424,11 +474,27 @@
     report=session;
     state.air2AutoSubmitPending=false;
     overlay=document.createElement('div');overlay.className='air2-report-overlay';
+    const holdButton=event=>event.target.closest('[data-report="rhythm"]');
+    overlay.addEventListener('pointerdown',event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      const button=holdButton(event);
+      if (beginRhythmHold(button,event.pointerId)) button.setPointerCapture(event.pointerId);
+    });
+    overlay.addEventListener('pointermove',event=>{
+      if (rhythmHold?.input!==event.pointerId) return;
+      const bounds=rhythmHold.button.getBoundingClientRect();
+      if (event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom) cancelRhythmHold();
+    });
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) overlay.addEventListener(type,event=>{
+      if (rhythmHold?.input===event.pointerId) cancelRhythmHold();
+    });
+    overlay.addEventListener('contextmenu',event=>{if(holdButton(event))event.preventDefault();});
+    overlay.addEventListener('focusout',event=>{if(event.target===rhythmHold?.button)cancelRhythmHold();});
+    overlay.addEventListener('keyup',event=>{if(event.key===rhythmHold?.input)cancelRhythmHold();});
     overlay.addEventListener('click',e=>{
       const action=e.target.closest('[data-report]')?.dataset.report;
       if(action==='done') done();
       if(action==='export') exportImage();
-      if(action==='rhythm') saveRhythm();
       if(action==='edit') openEditor();
       if(action==='cancel') {closeEditor();overlay.querySelector('[data-report="edit"]').focus();}
     });
@@ -437,13 +503,19 @@
       const data=new FormData(e.target);
       const duration=Number(data.get('minutes'))*60+Number(data.get('seconds'));
       if (!duration) return;
-      for(const k of sides)report.sides[k].volume=Number(data.get(k));
+      for(const k of reportSides(report))report.sides[k].volume=Number(data.get(k));
       report.duration=duration;
       report.valid=total(report)>0 || duration>300;
       report.edited=duration!==report.elapsed || sides.some(k=>report.sides[k].volume!==report.original[k]);
       closeEditor();render();overlay.querySelector('[data-report="edit"]').focus();
     });
     overlay.addEventListener('keydown',e=>{
+      const button=holdButton(e);
+      if(button && (e.key===' ' || e.key==='Enter')){
+        e.preventDefault();
+        if(!e.repeat)beginRhythmHold(button,e.key);
+        return;
+      }
       if(e.key!=='Escape')return;
       e.stopPropagation();
       if(edit){closeEditor();overlay.querySelector('[data-report="edit"]').focus();}else done();
@@ -458,7 +530,8 @@
     overlay.querySelector('[data-report="done"]').focus({preventScroll:true});
   }
   function pendingLog() {
-    if (pending) return {date:reportDate(pending),duration:pending.duration};
+    if (pending) return {date:reportDate(pending),duration:pending.duration,
+      singleSide:singleSide(pending)};
   }
   window.addEventListener('change',e=>{
     if (pending && e.target.matches('#demo [data-session-log-duration]')) {
@@ -479,8 +552,8 @@
     e.preventDefault();
     e.stopImmediatePropagation();
     const milk=readings(state);
-    for (const k of sides) pending.sides[k].volume=milk[k];
-    pending.edited=pending.duration!==pending.elapsed || sides.some(k=>milk[k]!==pending.original[k]);
+    for (const k of reportSides(pending)) pending.sides[k].volume=milk[k];
+    pending.edited=pending.duration!==pending.elapsed || reportSides(pending).some(k=>milk[k]!==pending.original[k]);
     pending.valid=total(pending)>0 || pending.elapsed>300;
     const session=pending;
     pending=null;

@@ -91,6 +91,7 @@
 }
 
 /* Start, finish and pause controls stay pinned above the scrolling body. */
+#demo .v4-control > .v4-start { width:auto; }
 #demo .v4-control > .v4-start,
 #demo .v4-control > .v4-actions,
 #demo .v4-control > .v4-home-indicator {

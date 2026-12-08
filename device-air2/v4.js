@@ -1,13 +1,22 @@
-function v4CozieEntry(besideSettings = false) {
-  const destination = new URL('#v1/intro', location.href).href;
-  return `<a class="cozie-control-entry${besideSettings ? ' is-next-to-settings' : ''}" href="${destination}"
-    aria-label="Open Cozie AI">
-    <img src="./assets/cozie-ip-rabbit.svg?v=blush-1" alt="">
-  </a>`;
+function v4CozieEntry({ besideSettings = false, inDock = false, glass = false } = {}) {
+  const placement = inDock ? 'cozie-dock-entry' : 'cozie-control-entry';
+  const rabbit = glass ? 'cozie-ip-neutral.png' : 'cozie-ip-rabbit.svg?v=blush-1';
+  return `<button type="button" class="${placement}${besideSettings ? ' is-next-to-settings' : ''}" data-cozie-sheet
+    aria-label="Open Cozie AI" aria-haspopup="dialog" aria-controls="cozie-sheet">
+    <img src="./assets/${rabbit}" alt="">
+  </button>`;
 }
 
 function v4ControlHeaderActions(settings) {
-  return state.running ? v4CozieEntry() : v4CozieEntry(true) + settings;
+  return state.running ? v4CozieEntry() : v4CozieEntry({ besideSettings: true }) + settings;
+}
+
+function v4ControlActions() {
+  if (!state.running) return '<button type="button" class="v4-start" data-v4="start">Start Pumping</button>';
+  return `<div class="v4-actions">
+    <button type="button" class="v4-finish" data-v4="finish"><i></i>Hold to Finish</button>
+    <button type="button" class="v4-pause${state.paused ? ' play' : ''}" data-v4="pause" aria-label="${state.paused ? 'Resume pumping' : 'Pause pumping'}">${state.paused ? '▶' : '<img src="./assets/figma-review-r2/pause.svg" alt="">'}</button>
+  </div>`;
 }
 
 var v4Drag = null;
@@ -45,7 +54,7 @@ function air2AutoSwitchEnabled() {
   if (window.Air2PumpModels?.supportsAutoSwitch() === false) return false;
   return state.running ? !!state.auto : state.autoSwitchPreference !== false;
 }
-function v4ListModeCards() {
+function v4ListModeCards(sheet = false) {
   const auto = !state.selectedProgram && air2AutoSwitchEnabled();
   const running = state.running && !state.paused;
   const options = [
@@ -54,8 +63,9 @@ function v4ListModeCards() {
     ['mixed', 'Mixed', 'Stimulation and Expression loop running']
   ];
   const autoIndicator = auto && running ? 'pdcp-running-wave.svg' : 'pdcp-manual-play.svg';
-  const manual = options.map(([mode, title, description]) => {
-    const selected = !state.selectedProgram && !auto && state.mode === mode;
+  const supportedModes = window.Air2PumpModels?.current().modes;
+  const manual = options.filter(([mode]) => !supportedModes || supportedModes.includes(mode)).map(([mode, title, description]) => {
+    const selected = !state.selectedProgram && (sheet || !auto) && state.mode === mode;
     const active = selected && running;
     return `<button type="button" class="air2-list-mode-card" data-v4="manual" data-mode="${mode}" aria-pressed="${selected}">
       <img class="air2-list-mode-icon" src="./assets/pdcp-manual-${mode}.svg" alt="">
@@ -65,6 +75,12 @@ function v4ListModeCards() {
       </span>
     </button>`;
   }).join('');
+  if (sheet) {
+    const autoCard = window.Air2PumpModels?.supportsAutoSwitch() === false ? '' :
+      `<section class="rr-auto-card"><button type="button" role="switch" aria-checked="${auto}" data-rr="toggle-auto">
+        <b>Auto</b><i aria-hidden="true"></i></button><p>Automatically switch modes based on your milk flow</p></section>`;
+    return autoCard + '<p class="air2-list-manual-label">Manual</p>' + manual;
+  }
   if (window.Air2PumpModels?.supportsAutoSwitch() === false) return manual;
   return `<button type="button" class="air2-list-mode-card air2-list-auto-card" data-v4="select-auto" aria-pressed="${auto}">
     <span class="air2-list-mode-copy"><b>Auto Switch</b><small>Modes adapt to your milk flow</small></span>
@@ -117,11 +133,35 @@ function v4Fit() {
 function v4Confirm(){return `<div class="v4-overlay"><section class="v4-confirm"><h2>Switch to Program?</h2><p>The timer will reset.</p><button data-v4="confirm">Confirm Switch</button><button data-v4="cancel">Not Now</button></section></div>`;}
 function v4Log(){const l=state.milkL||7.1,r=state.milkR||7.1;return `<div class="v4-overlay"><section class="v4-log"><button class="v4-circle close" data-v4="control">×</button><h1>Log Pumping Amount</h1><p class="v4-log-date">Apr 1, 9:41 AM</p><div class="v4-amounts"><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="l">⌃<br>⌄</button></div><p class="v4-amount-number">${l.toFixed(1)}<small>oz</small></p></div><div class="v4-measure"><b>10 oz</b>${'<i></i>'.repeat(10)}<b>0</b></div><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="r">⌃<br>⌄</button></div><p class="v4-amount-number">${r.toFixed(1)}<small>oz</small></p></div></div><button class="v4-duration"><span>Duration</span><b>20 min　⌄</b></button><button class="v4-start v4-save" data-v4="save">Save</button></section></div>`;}
 function v4Logged(){return `<div class="v4-overlay"><section class="v4-logged"><img src="./assets/figma-v2/bunny-a.png" alt=""><h1>Logged</h1><p>Today's data has been updated.<br>Every little change means the baby is quietly growing.</p><i class="v4-home-indicator"></i></section></div>`;}
-function v4View(){const page=state.page==='device'?v4Device():state.page==='home'?v4Home():state.page==='list'?v4List():v4Control();const modal=state.modal==='fit'?v4Fit():state.modal==='confirm'?v4Confirm():state.modal==='log'?v4Log():state.modal==='logged'?v4Logged():'';const listScroll = state.page === 'list' ? root.querySelector('.rr-list-content')?.scrollTop : undefined;
+function v4View(){
+  const previousList = root.querySelector(':scope > .rr-list-layer');
+  const listUnderlay = previousList?.querySelector('.rr-list-underlay > :first-child') ||
+    root.querySelector(':scope > .v4-control, :scope > .v4-home');
+  const previousScroll = previousList?.querySelector('.rr-list-content');
+  const listScroll = previousScroll?.scrollTop;
+  const page=state.page==='device'?v4Device():state.page==='home'?v4Home():state.page==='list'?v4List():v4Control();
+  const modal=state.modal==='fit'?v4Fit():state.modal==='confirm'?v4Confirm():state.modal==='log'?v4Log():state.modal==='logged'?v4Logged():'';
   root.innerHTML=page+modal;
-  if (listScroll !== undefined) {
-    const list = root.querySelector('.rr-list-content');
-    if (list) list.scrollTop = listScroll;
+  const listLayer = root.querySelector(':scope > .rr-list-layer');
+  if (listLayer) {
+    if (listUnderlay) listLayer.querySelector('.rr-list-underlay').append(listUnderlay);
+    const list = listLayer.querySelector('.rr-list-content');
+    if (list && list.dataset.tab === previousScroll?.dataset.tab) list.scrollTop = listScroll;
+    if (!previousList || !list || !previousScroll || list.dataset.tab !== previousScroll.dataset.tab) {
+      listLayer.querySelector('.rr-sheet-nav')?.focus({preventScroll:true});
+    }
+  } else if (previousList && state.page !== 'list') {
+    previousList.querySelector('.rr-list-underlay').replaceChildren();
+    previousList.inert = true;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      previousList.classList.remove('rr-list-entering');
+      previousList.classList.add('rr-list-leaving');
+      root.append(previousList);
+      previousList.querySelector('.rr-list-sheet').addEventListener('animationend', event => {
+        if (event.target === event.currentTarget) previousList.remove();
+      });
+    }
+    if (!state.modal) root.querySelector(':scope > .v4-control [data-v4="list"]')?.focus({preventScroll:true});
   }
 }
 

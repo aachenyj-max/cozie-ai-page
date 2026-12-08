@@ -36,6 +36,8 @@ v1Scenes.care = ['care',2639,'Care log permissions'];
 v1Scenes.chat = ['chat',2587,'Cozie AI conversation'];
 const v1MascotPath = 'assets/v1/149a74dacb20d6479fde5cfc.png';
 const v1Host = document.querySelector('#cozie-v1');
+const v1InSheet = window.parent !== window && new URLSearchParams(location.search).get('cozie') === 'sheet';
+if (v1InSheet) document.body.classList.add('cozie-in-sheet');
 const v1Shadow = v1Host.attachShadow({ mode: 'open' });
 const v1Styles = document.createElement('style');
 v1Styles.textContent = v1ReferenceCss;
@@ -45,6 +47,21 @@ const v1Ui = document.createElement('style');
 v1Ui.textContent = `
   :host { color:#240f1b; color-scheme:light; --cozie-brand:#770523; }
   .v1-canvas { width:402px; position:absolute; inset:0 auto auto 0; transform-origin:0 0; overflow:hidden; font-family:"Aeonik Soft Pro","Avenir Next",Arial,sans-serif; }
+  .v1-canvas[data-sheet] > :first-child { border:0; border-radius:0; }
+  .v1-canvas[data-sheet="flow"] > :first-child { background-image:none !important; }
+  .v1-canvas[data-sheet] :is([data-name="Shell/Status bar"], [data-name="Status bar - iPhone"], [data-name="Shell/Home indicator"], [data-name="Tab Bar - iPhone"], [data-name^="Shell/Tab bar"], .v1-night-tabs) { display:none; }
+  .v1-canvas[data-sheet] [data-name="Shell/Top bar"] { left:0; }
+  .v1-canvas[data-sheet] [data-name="Shell/Top bar"] > [aria-label="New chat"] { left:auto; right:70px; }
+  .v1-canvas[data-sheet="flow"] [data-name="Shell/Input bar"] { top:auto; bottom:22px; }
+  .v1-canvas[data-sheet="flow"] .v1-quick-actions { top:auto; bottom:86px; }
+  .v1-canvas[data-sheet="flow"] .v1-conversation { bottom:86px; }
+  .v1-canvas[data-sheet="flow"] > :first-child > [data-name="Content"] {
+    max-height:calc(100% - 209px);
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .v1-canvas[data-sheet="flow"]:has(.v1-quick-actions) > :first-child > [data-name="Content"] { max-height:calc(100% - 259px); }
   [class*="Aeonik_Soft_Pro"] { font-family:"Aeonik Soft Pro","Avenir Next",Arial,sans-serif; letter-spacing:-.17px; }
   [class*="Aeonik_Soft_Pro:Medium"] { font-weight:500; }
   [class*="Aeonik_Soft_Pro:SemiBold"], [class*="Aeonik_Soft_Pro:Bold"] { font-weight:600; }
@@ -271,6 +288,10 @@ const v1Save = () => {
 };
 const v1Go = (key) => {
   if (location.hash === '#v1/' + key) return v1Render();
+  if (v1InSheet) {
+    history.replaceState(null, '', '#v1/' + key);
+    return v1Render();
+  }
   location.hash = 'v1/' + key;
 };
 const v1Node = id => v1Canvas.querySelector('[data-node-id="1:' + id + '"]');
@@ -2173,11 +2194,18 @@ function v1Markup(html) {
 function v1Fit(height) {
   const viewportWidth = document.documentElement.clientWidth;
   const viewportHeight = window.visualViewport?.height || innerHeight;
-  const fit = Math.min(viewportWidth / 402, viewportHeight / height, 1);
+  const statusHeight = v1InSheet ? 58 : 0;
+  const flow = v1InSheet && ['intro','chat','health','care','checkup','personal','experts','quote','points'].includes(v1State.scene);
+  const fit = Math.min(viewportWidth / 402, viewportHeight / (flow ? 240 : height - statusHeight), v1InSheet ? Infinity : 1);
+  if (v1InSheet && fit) {
+    v1Canvas.dataset.sheet = flow ? 'flow' : 'fixed';
+    v1Canvas.style.top = -statusHeight * fit + 'px';
+    if (flow) height = viewportHeight / fit + statusHeight;
+  }
   v1Canvas.style.height = height + 'px';
   v1Canvas.style.transform = 'scale(' + fit + ')';
   v1Host.style.width = Math.floor(402 * fit) + 'px';
-  v1Host.style.height = height * fit + 'px';
+  v1Host.style.height = (height - statusHeight) * fit + 'px';
 }
 function v1Render() {
   const [namespace, screen] = location.hash.slice(1).split('/');
@@ -2232,7 +2260,7 @@ function v1Render() {
     v1Diary(key);
     return;
   }
-  if (v1OnboardingScenes.has(key) || key === 'diary') v1AddTabBar(v1Canvas.firstElementChild);
+  if (!v1InSheet && (v1OnboardingScenes.has(key) || key === 'diary')) v1AddTabBar(v1Canvas.firstElementChild);
   const topbar = v1Canvas.querySelector('[data-name="Shell/Top bar"]');
   const topButtons = topbar ? [...topbar.children].filter(node => node.querySelector('img') && /size-\[44px\]/.test(node.className)) : [];
   v1Clickable(topButtons[0],'History and My Diary',v1OpenHistory);
@@ -2253,8 +2281,13 @@ function v1Render() {
 window.addEventListener('hashchange',v1Render);
 window.addEventListener('resize',() => { if (!v1Host.hidden) v1Fit(v1Scenes[v1State.scene]?.[3] || 874); });
 window.addEventListener('keydown',event => {
-  if (v1Host.hidden || event.key !== 'Escape') return;
+  if (event.key !== 'Escape') return;
   const panel = v1Canvas.querySelector('.v1-panel');
+  if (v1InSheet && (v1Host.hidden || (!panel && ['intro','chat','today'].includes(v1State.scene)))) {
+    window.parent.postMessage('cozie-sheet-close', '*');
+    return;
+  }
+  if (v1Host.hidden) return;
   if (panel) panel.remove();
   else if (v1State.scene === 'sidebar') v1CloseHistory();
   else if (['mom','baby'].includes(v1State.scene)) v1LeaveMemory();
@@ -2262,6 +2295,12 @@ window.addEventListener('keydown',event => {
   else if (v1OnboardingScenes.has(v1State.scene)) return;
   else if (v1State.scene === 'reader') v1Go('experts');
   else v1Go('today');
+});
+if (v1InSheet) window.addEventListener('message', event => {
+  if (event.source !== window.parent || event.data !== 'cozie-sheet-focus-last') return;
+  const root = v1Host.hidden ? document : v1Canvas;
+  const controls = [...root.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]')];
+  controls.filter(element => element.getClientRects().length && !element.closest('[inert]')).at(-1)?.focus();
 });
 const v1HealthNames = ['Sleep','Heart rate','Weight'];
 const v1SleepQuestion = 'Bonnie woke up 4 times last night. Is something wrong?';
@@ -2646,7 +2685,7 @@ function v1Memory(scene) {
 // Refresh the walkthrough from Home. Explicit scenario links still open their requested screen.
 if (history.state?.cozieViewSwitch) {
   history.replaceState(null, '');
-} else if (location.hash && location.hash !== '#device' && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+} else if (!v1InSheet && location.hash && location.hash !== '#device' && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
   history.replaceState(null,'',location.pathname + location.search);
 }
 v1Render();

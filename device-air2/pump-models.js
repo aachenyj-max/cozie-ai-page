@@ -1,9 +1,13 @@
-/* Product art comes from the corresponding model pages in the Figma UI Kit. */
+/* Demo device catalog and product artwork. */
 window.Air2PumpModels = (function () {
   const asset = name => './assets/pump-models/' + name;
   const catalog = {
-    'air-2': {name: 'Air 2', autoSwitch: true, battery: {left: 80, right: 75}, levels: [state.levelL, state.levelR]},
-    'm5-smart': {name: 'M5 Smart', image: asset('m5-smart.png'), battery: {left: 100, right: 100}, levels: [5, 6]}
+    'air-2': {name: 'Air 2', autoSwitch: true, programs: true, battery: {left: 80, right: 75}, levels: [state.levelL, state.levelR]},
+    'm5-smart': {name: 'M5 Smart', image: asset('m5-smart.png'), battery: {left: 100, right: 100}, levels: [5, 6]},
+    'v3-pro': {
+      name: 'V3 Pro', image: asset('v3-pro.png'), singleBattery: true, modes: ['stimulation', 'expression'],
+      programs: true, battery: {left: 80, right: 80}, levels: [1, 1], mode: 'expression', speed: 3
+    }
   };
   // This HTML prototype supplies demo connections in place of a device service.
   state.connectedPumpIds = Object.keys(catalog);
@@ -27,7 +31,8 @@ window.Air2PumpModels = (function () {
   }
 
   function setBattery(left, right) {
-    current().battery = {left, right};
+    const model = current();
+    model.battery = model.singleBattery ? {left: Math.min(left, right), right: Math.min(left, right)} : {left, right};
   }
 
   function picker() {
@@ -40,7 +45,7 @@ window.Air2PumpModels = (function () {
         '" data-pump-model="' + id + '"><span class="pump-model-check">' + check +
         '</span><span>' + catalog[id].name + '</span></button>';
     }).join('');
-    if (ids.length < 2) return '<b>' + current().name + '</b>';
+    if (ids.length < 2 || state.running) return '<b>' + current().name + '</b>';
     return '<button type="button" class="pump-model-toggle" data-pump-model-toggle aria-label="Switch device, ' +
       current().name + '" aria-haspopup="menu" aria-controls="pump-model-menu" aria-expanded="' + expanded + '">' +
       current().name + '<img src="' + h7Asset('dock-switch.svg') + '" alt=""></button>' +
@@ -65,17 +70,20 @@ window.Air2PumpModels = (function () {
       return;
     }
     const option = event.target.closest('#demo [data-pump-model]');
-    if (option && expanded && connected().includes(option.dataset.pumpModel)) {
+    if (option && expanded && !state.running && connected().includes(option.dataset.pumpModel)) {
       const id = option.dataset.pumpModel;
       if (id !== selected()) {
-        current().levels = [state.levelL, state.levelR];
+        Object.assign(current(), {levels: [state.levelL, state.levelR], mode: state.mode, speed: state.speed});
         state.selectedPumpId = id;
-        [state.levelL, state.levelR] = current().levels;
-        if (id === 'm5-smart') {
-          state.auto = false;
-          state.selectedProgram = null;
-          state.reportRhythmStages = null;
-        }
+        const model = current();
+        [state.levelL, state.levelR] = model.levels;
+        state.mode = model.mode || 'stimulation';
+        state.speed = model.speed || 3;
+        state.auto = supportsAutoSwitch() && state.autoSwitchPreference !== false;
+        state.selectedProgram = null;
+        state.rhythmSequence = null;
+        state.rhythmDurations = null;
+        state.reportRhythmStages = null;
       }
       setExpanded(false, false);
       v4View();

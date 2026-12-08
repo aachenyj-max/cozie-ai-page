@@ -116,7 +116,6 @@ window.M5Control = (function () {
     updateElapsed();
     const {battery} = window.Air2PumpModels.current();
     return `<section class="v4 v4-control m5-control${state.controlNotice ? ' has-c36-notice' : ''}">
-      <div class="m5-control-status" aria-hidden="true"><span>9:41</span><span>${['cell','wifi','battery'].map(id => `<img src="${d4Asset('status-' + id + '.svg')}" alt="">`).join('')}</span></div>
       <header class="v4-top m5-control-top">
         <button type="button" data-v4="home" aria-label="Back">${icon('back')}</button><h1>Pump Control</h1>
         ${v4ControlHeaderActions(`<button type="button" aria-label="Settings">${icon('settings')}</button>`)}
@@ -132,11 +131,7 @@ window.M5Control = (function () {
         ${air2LevelCard(9)}
         <button type="button" class="m5-light" role="switch" aria-checked="${!!state.m5Light}" data-m5-light><span>${icon('light')}Light</span><i></i></button>
       </main>
-      <footer class="m5-control-actions">
-        ${state.running ? `<button type="button" class="v4-finish m5-finish" data-v4="finish">${icon('stop')}Hold to finish</button>
-          <button type="button" class="m5-pause" data-v4="pause" aria-label="${state.paused ? 'Resume pumping' : 'Pause pumping'}">${icon(state.paused ? 'resume' : 'pause')}</button>`
-          : '<button type="button" class="m5-start" data-v4="start">Start Pumping</button>'}
-      </footer>
+      ${v4ControlActions()}
       <i class="m5-home-indicator" aria-hidden="true"></i>
     </section>`;
   }

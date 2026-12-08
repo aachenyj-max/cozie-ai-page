@@ -18,13 +18,13 @@ python3 -m http.server 8000
 
 默认从首页进入。点击底部最右侧的 Cozie 小兔子，开启新聊天并显示对话内的三项引导。右上角加号和历史页的 New Chat 也会开启新聊天。左上角打开 History。`#v1/index` 提供场景索引。参考界面来自 Figma 原生图层及素材导出，`v1.js` 负责交互。
 
-可重新生成独立 HTML 文件：
+修改源码后，在项目目录运行以下命令，原位更新唯一的 HTML 入口。
 
 ```sh
-node build-offline.mjs "/绝对路径/Cozie AI 原型.html"
+node build-offline.mjs
 ```
 
-生成文件可直接在浏览器中离线打开。Cozie 和 Air2 由同一个 HTML 打开，Device 标签切换到设备视图。移动离线原型时请一起移动 HTML 和 `device-air2/` 资源目录。编辑源码后运行 `node build-offline.mjs index.html` 更新本地网页和发布入口。Source Serif 4 随原型内嵌，Aeonik Soft Pro 在未安装时回退至 Avenir Next。授权、识别与照护数据用本地示例演示。
+直接打开项目里的 `index.html` 即可离线体验。Cozie 和 Air2 共用这个入口，点击 Device 标签切换到设备视图。模板、脚本、样式和资源都保存在本项目，移动原型时请一起移动项目目录。Source Serif 4 随原型内嵌，Aeonik Soft Pro 在未安装时回退至 Avenir Next。授权、识别与照护数据用本地示例演示。
 
 可直接打开 `#v1/intro` 重看首次引导。选择睡眠、儿保报告或喂养与睡眠后，对话中会显示对应的 Apple Health 授权卡、PDF 上传卡或 Care log 授权卡。选择 Just chat for now 可直接聊天。数据卡的 Ask Cozie 和回答里的 Data used 可以往返。系统授权、报告字段和来源数据在本地模拟。
 

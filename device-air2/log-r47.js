@@ -26,13 +26,13 @@
     };
   }
 
-  function vessel(side, amount, reportEditor) {
+  function vessel(side, amount, reportEditor, singleSide = false) {
     var safeAmount = Math.max(0, Math.min(reportEditor ? Math.round(capacityOz() * 100) / 100 : capacityOz(), Number(amount) || 0));
     var label = side === 'l' ? 'Left' : 'Right';
     var styles = Object.entries(vesselStyles(safeAmount)).map(function (entry) { return entry.join(':'); }).join(';');
     var control = reportEditor
       ? 'type="button" data-report-milk="' + side + '" role="slider" aria-label="' + label + ' milk amount" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="' + capacityOz().toFixed(2) + '" aria-valuenow="' + safeAmount.toFixed(2) + '"'
-      : 'data-r47-milk="' + side + '" aria-label="Adjust ' + side + ' amount"';
+      : 'data-r47-milk="' + side + '" aria-label="Adjust ' + label.toLowerCase() + ' amount"';
     var number = reportEditor
       ? '<label class="v4-amount-number"><input type="number" name="' + side + '" aria-label="' + label + ' milk amount in ounces" inputmode="decimal" min="0" max="' + capacityOz().toFixed(2) + '" step="0.01" required value="' + safeAmount.toFixed(2) + '"><small>oz</small></label>'
       : '<p class="v4-amount-number">' + safeAmount.toFixed(1) + '<small>oz</small></p>';
@@ -40,6 +40,7 @@
       '<div class="r37-log-vessel r47-log-' + side + '" style="' + styles + '">' +
         '<img class="r37-log-base" src="' + asset(side === 'l' ? 'log-l.svg' : 'log-r.svg') + '" alt="">' +
         '<span class="r37-log-fill" aria-hidden="true"><img src="' + asset('log-milk.svg') + '" alt=""></span>' +
+        (singleSide ? '<span class="r47-single-side-label" aria-hidden="true">' + side.toUpperCase() + '</span>' : '') +
         '<button ' + control + '>' +
           '<img src="' + asset('log-up.svg') + '" alt="">' +
           '<img src="' + asset('log-down.svg') + '" alt="">' +
@@ -52,7 +53,7 @@
       '<span>' + '<i></i>'.repeat(10) + '</span><b>0</b></div>';
   }
 
-  window.air2LogAmounts = function (left, right, reportEditor) {
+  window.air2LogAmounts = function (left, right, reportEditor, singleSide) {
     var voiceIcon = reportEditor ? '' :
       '<button type="button" class="r47-voice-icon" aria-label="Voice input" title="Start voice input" aria-pressed="false">' +
       '<span class="r47-voice-symbol" aria-hidden="true">' +
@@ -65,6 +66,10 @@
         'px;--bar-fall:' + (3 + Math.random() * 5).toFixed(1) + 'px"></i>'
       ).join('') + '</span></span></button>' +
       '<span class="r47-voice-status" lang="zh-CN" role="status"></span>';
+    if (singleSide) {
+      return '<div class="r47-log-amounts r47-single-amount">' + vessel(singleSide, singleSide === 'l' ? left : right, reportEditor, true) +
+        measure() + voiceIcon + '</div>';
+    }
     return '<div class="r47-log-amounts">' + vessel('l', left, reportEditor) + measure() +
       vessel('r', right, reportEditor) + voiceIcon + '</div>';
   };
@@ -158,10 +163,11 @@
     const capacity = capacityOz();
     let updated = false;
     for (const [side, value] of Object.entries(spokenAmounts(voice.transcript))) {
+      const vessel = voice.sheet.querySelector('.r47-log-' + side);
+      if (!vessel) continue;
       if (!Number.isFinite(value) || value < 0 || value > Math.round(capacity * 10) / 10) continue;
       const amount = Math.min(capacity, Math.round(value * 10) / 10);
       state[side === 'l' ? 'milkL' : 'milkR'] = amount;
-      const vessel = voice.sheet.querySelector('.r47-log-' + side);
       window.air2PaintLogVessel(vessel, amount);
       vessel.parentNode.querySelector('.v4-amount-number').innerHTML = amount.toFixed(1) + '<small>oz</small>';
       updated = true;
@@ -304,7 +310,7 @@
     return '<div class="v4-overlay"><section class="v4-log r2-log r47-log" role="dialog" aria-modal="true" aria-labelledby="r47-log-title">' +
       '<button class="v4-circle close" data-v4="control"><img src="' + asset('log-close.svg') + '" alt="Close"></button>' +
       '<h1 id="r47-log-title">Log Pumping Amount</h1><p class="v4-log-date">' + (session ? session.date : 'Apr 1, 9:41 AM') + '</p>' +
-      window.air2LogAmounts(left, right, false) +
+      window.air2LogAmounts(left, right, false, session?.singleSide) +
       (session
         ? '<div class="r47-duration-picker"><div class="v4-duration"><span>Duration</span><b>' + durationLabel(session.duration) + '</b></div></div>'
         : durationPicker(1200)) +

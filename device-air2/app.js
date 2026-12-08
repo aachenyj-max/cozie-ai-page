@@ -47,7 +47,7 @@ const time = n => `${fmt(Math.floor(n / 60))}:${fmt(n % 60)}`;
 function air2RhythmPlan(s) {
   const sequence = s.rhythmSequence?.length
     ? s.rhythmSequence : ['stimulation', 'expression', 'stimulation', 'expression'];
-  const presets = {'Cozy Flow':'21:30', 'Milk Boost':'20:00', 'Power Pumping':'45:00'};
+  const presets = {'Cozy Flow':'20:00', 'Milk Boost':'20:00', 'Power Pumping':'45:00'};
   const [minutes, seconds] = (presets[s.selectedProgram] || s.programTotal || '20:00').split(':').map(Number);
   const total = minutes * 60 + seconds || 1200;
   const weights = sequence.length === 4 ? [2, 8, 2, 8] : sequence.map(() => 1);

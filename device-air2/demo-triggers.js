@@ -107,7 +107,7 @@
     s.mode=plan.sequence[s.rhythmIndex];
   }
   function resetBasePlan(s){ s.mode='stimulation'; s.selectedProgram=null; s.reportRhythmStages=null; s.rhythmIndex=0; s.rhythmSequence=['stimulation','expression','stimulation','expression']; s.letdownPhase='baseline'; s.letdownEventAt=null; s.letdownStableSince=null; s.noMilkSince=null; s.letdownSuggestionShown=false; s.manualEndSuggestionShown=false; s.flowRate=BASE_FLOW; s.flowKind='low'; }
-  function captureSession(s){ var total,id,existing,record; if(s.microLeakDuringSession) s.air2SessionSummaryKind='minor-leak'; else if(!s.air2SessionSummaryKind) s.air2SessionSummaryKind='stable'; s.hasLogged=true; s.lastSessionL=Number(s.milkL)||0; s.lastSessionR=Number(s.milkR)||0; total=Math.round((s.lastSessionL+s.lastSessionR)*100)/100; s.lastSessionTotal=total; if(!Array.isArray(s.air2SessionHistory)) s.air2SessionHistory=[]; id=s.air2ActiveSessionId||('session-'+Date.now()); record={id:id,left:s.lastSessionL,right:s.lastSessionR,total:total}; existing=s.air2SessionHistory.find?s.air2SessionHistory.find(function(item){return item.id===id;}):null; if(existing){ existing.left=record.left; existing.right=record.right; existing.total=record.total; } else s.air2SessionHistory.push(record); s.air2ActiveSessionId=id; }
+  function captureSession(s){ var total,id,existing,record; if(s.microLeakDuringSession) s.air2SessionSummaryKind='minor-leak'; else if(!s.air2SessionSummaryKind) s.air2SessionSummaryKind='stable'; s.hasLogged=true; s.lastSessionL=Number(s.milkL)||0; s.lastSessionR=Number(s.milkR)||0; total=Math.round((s.lastSessionL+s.lastSessionR)*100)/100; s.lastSessionTotal=total; if(!Array.isArray(s.air2SessionHistory)) s.air2SessionHistory=[]; id=s.air2ActiveSessionId||('session-'+Date.now()); record={id:id,left:s.lastSessionL,right:s.lastSessionR,total:total}; existing=s.air2SessionHistory.find?s.air2SessionHistory.find(function(item){return item.id===id;}):null; if(existing){ existing.left=record.left; existing.right=record.right; existing.total=record.total; } else { record.recordedAt=Date.now(); s.air2SessionHistory.push(record); } s.air2ActiveSessionId=id; }
   function prepareSummaryLog(s){ s.air2AutoSubmitPending=true; s.air2AutoSubmitCancelled=false; s.microLeakDuringSession=false; }
   function settle(s){ captureSession(s); prepareSummaryLog(s); resetBasePlan(s); s.running=false; s.paused=false; s.modal='log'; s.air2SessionEnded=true; }
   function finishWithNotice(s,text) {
@@ -196,7 +196,7 @@
     var flow=flowNow(s);
     s.flowRate=Math.round(flow*1000)/1000;
     s.flowKind=flow<=0?'none':(flow<.003*28.3495?'low':(flow<.005*28.3495?'medium':'high'));
-    var plan = s.selectedProgram && window.M5Control?.active() ? air2RhythmPlan(s) : null;
+    var plan = s.selectedProgram && !window.Air2PumpModels.supportsAutoSwitch() ? air2RhythmPlan(s) : null;
     var savedStages = s.selectedProgram && s.reportRhythmStages;
     var stageSeconds = savedStages?.[s.rhythmIndex]?.seconds || plan?.durations[plan.index];
     if (stageSeconds && s.timer - s.rhythmStageStartedAt >= stageSeconds) {

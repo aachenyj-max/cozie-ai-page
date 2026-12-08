@@ -3,8 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const output = process.argv[2];
-if (!output) throw new Error('Usage: node build-offline.mjs <output.html>');
+const output = path.join(root, 'index.html');
+const requestedOutput = process.argv[2];
+if (process.argv.length > 3 || (requestedOutput && path.resolve(requestedOutput) !== output)) {
+  throw new Error('Usage: node build-offline.mjs (updates the project index.html)');
+}
 const read = file => fs.readFile(path.join(root, file), 'utf8');
 const mime = { '.png':'image/png', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2' };
 const assets = {};
@@ -59,12 +62,5 @@ const html = `<!doctype html>
 <noscript>Enable JavaScript to open the Cozie AI prototype.</noscript>
 </html>
 `;
-const outputFolder = path.dirname(path.resolve(output));
-const embeddedDevice = path.join(outputFolder,'device-air2');
-const bundledDevice = path.join(root,'device-air2');
-await fs.mkdir(outputFolder,{recursive:true});
-if (path.resolve(bundledDevice) !== path.resolve(embeddedDevice)) {
-  await fs.cp(bundledDevice,embeddedDevice,{recursive:true});
-}
 await fs.writeFile(output,html);
-console.log(output + ' · ' + Buffer.byteLength(html) + ' bytes');
+console.log('index.html · ' + Buffer.byteLength(html) + ' bytes');

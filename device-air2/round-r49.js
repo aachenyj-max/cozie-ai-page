@@ -43,13 +43,13 @@
    renderer has registered, so this layer remains the final authority. */
 (function(){
   var script=document.createElement('script');
-  script.src='./review-notes-813.js?v=full-bowl-settle-1';
+  script.src='./review-notes-813.js?v=pumping-records';
   script.onload=function(){
     var decouple=document.createElement('script');
     decouple.src='./auto-switch-decoupled.js?v=deep-expression-rim-1';
     decouple.onload=function(){
       var recording=document.createElement('script');
-      recording.src='./rhythm-recording-demo.js?v=session-elapsed-1';
+      recording.src='./rhythm-recording-demo.js?v=list-sheet';
       document.body.appendChild(recording);
     };
     document.body.appendChild(decouple);

@@ -70,15 +70,8 @@
   install(document.head);
 
   document.addEventListener('DOMContentLoaded', () => {
-    const demo = document.querySelector('#demo');
-    if (!demo) return;
-    function renderDeviceStatus() {
-      const screen = demo.firstElementChild;
-      if (screen && !screen.querySelector(':scope > .cozie-status-bar')) {
-        screen.insertAdjacentHTML('beforeend',markup());
-      }
-    }
-    new MutationObserver(renderDeviceStatus).observe(demo,{ childList:true });
-    renderDeviceStatus();
+    const shell = document.querySelector('#air2-phone-shell');
+    // Keep the simulated system indicators above screen redraws and notices.
+    shell?.insertAdjacentHTML('beforeend', markup());
   },{ once:true });
 })();

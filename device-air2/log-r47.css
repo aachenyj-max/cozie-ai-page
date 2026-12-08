@@ -13,6 +13,28 @@
   justify-content:center;
   margin:25px auto 0;
 }
+.r47-log .r47-single-amount {
+  grid-template-columns:48px 140px 48px;
+}
+.r47-log .r47-single-amount .r47-log-wrap { grid-column:2; }
+.r47-log .r47-single-amount .r47-measure { grid-column:3; }
+.r47-single-amount .r37-log-vessel > .r47-single-side-label {
+  position:absolute;
+  z-index:3;
+  top:46%;
+  left:50%;
+  width:auto;
+  height:auto;
+  transform:translate(-50%,-50%);
+  font:600 20px/1 Georgia,serif;
+  color:#770523;
+  pointer-events:none;
+}
+.r47-single-amount .r47-voice-icon {
+  left:auto;
+  right:calc(50% + 75px);
+  transform:none;
+}
 .r47-voice-icon {
   position:absolute;
   z-index:1;
