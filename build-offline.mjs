@@ -43,58 +43,10 @@ const html = index.replace('  <script src="device-air2/cozie-status-bar.js"></sc
 const outputFolder = path.dirname(path.resolve(output));
 const embeddedDevice = path.join(outputFolder,'device-air2');
 const bundledDevice = path.join(root,'device-air2');
-const localEntry = index.match(/data-local-source="([^"]+)"/)?.[1];
-
-async function readLocalDevice(url) {
-  if (!url) return null;
-  const entry = fileURLToPath(url);
-  try {
-    return { folder:path.dirname(entry), html:await fs.readFile(entry,'utf8') };
-  } catch (error) {
-    if (['ENOENT','ENOTDIR','EACCES'].includes(error.code)) return null;
-    throw error;
-  }
-}
-
-async function writeDeviceBundle() {
-  const source = await readLocalDevice(localEntry);
-  if (!source) {
-    try {
-      await fs.access(path.join(embeddedDevice,'index.html'));
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      await fs.cp(await fs.realpath(bundledDevice),embeddedDevice,{recursive:true});
-    }
-    return;
-  }
-
-  const hasBridge = /<script\b[^>]*\bsrc=["'](?:\.\/)?cozie-embed\.js(?:[?#][^"']*)?["']/i.test(source.html);
-  const entry = hasBridge ? source.html :
-    source.html.replace(/<\/body>/i,'<script src="./cozie-embed.js"></script></body>');
-  if (!hasBridge && entry === source.html) throw new Error('Air2 index.html is missing its closing body tag.');
-
-  const references = new Set();
-  const entryUrl = new URL(localEntry);
-  for (const match of entry.matchAll(/<(?:script|link|img|source|iframe)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
-    const url = new URL(match[1],entryUrl);
-    if (url.protocol !== 'file:') continue;
-    const relative = path.relative(source.folder,fileURLToPath(url));
-    if (relative && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)) references.add(relative);
-  }
-  // Air2 scripts also generate asset URLs at runtime.
-  await fs.cp(path.join(source.folder,'assets'),path.join(embeddedDevice,'assets'),{recursive:true});
-  for (const relative of references) {
-    if (relative.startsWith('assets' + path.sep)) continue;
-    const file = !hasBridge && relative === 'cozie-embed.js' ?
-      path.join(bundledDevice,relative) : path.join(source.folder,relative);
-    const target = path.join(embeddedDevice,relative);
-    await fs.mkdir(path.dirname(target),{recursive:true});
-    if (file !== target) await fs.copyFile(file,target);
-  }
-  await fs.writeFile(path.join(embeddedDevice,'index.html'),entry);
-}
-
 await fs.mkdir(outputFolder,{recursive:true});
-await writeDeviceBundle();
+if (path.resolve(bundledDevice) !== path.resolve(embeddedDevice)) {
+  await fs.cp(bundledDevice,embeddedDevice,{recursive:true});
+  await fs.copyFile(path.join(root,'pump-control.html'),path.join(outputFolder,'pump-control.html'));
+}
 await fs.writeFile(output,html);
 console.log(output + ' · ' + Buffer.byteLength(html) + ' bytes');

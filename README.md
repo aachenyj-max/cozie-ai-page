@@ -24,7 +24,7 @@ python3 -m http.server 8000
 node build-offline.mjs "/绝对路径/Cozie AI 原型.html"
 ```
 
-生成文件可直接在浏览器中离线打开。本机的 Device 标签优先读取「泌乳服务 / Air2-Auto Switch新版」的原始页面，源文件修改后刷新 Cozie 即可看到。重新构建时，会从原目录同步 `device-air2/` 离线副本。移动 HTML 时请将该目录放在同一级。Source Serif 4 随原型内嵌，Aeonik Soft Pro 在未安装时回退至 Avenir Next。授权、识别与照护数据用本地示例演示。
+生成文件可直接在浏览器中离线打开。Cozie 和 Air2 共用一个项目。Device 标签加载同目录下的 `pump-control.html`，设备资源位于 `device-air2/`；移动离线原型时请一起移动这三项。Source Serif 4 随原型内嵌，Aeonik Soft Pro 在未安装时回退至 Avenir Next。授权、识别与照护数据用本地示例演示。
 
 可直接打开 `#v1/intro` 重看首次引导。选择睡眠、儿保报告或喂养与睡眠后，对话中会显示对应的 Apple Health 授权卡、PDF 上传卡或 Care log 授权卡。选择 Just chat for now 可直接聊天。数据卡的 Ask Cozie 和回答里的 Data used 可以往返。系统授权、报告字段和来源数据在本地模拟。
 

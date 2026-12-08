@@ -1,7 +1,5 @@
 function v4CozieEntry(besideSettings = false) {
-  const destination = location.protocol === 'file:'
-    ? 'file:///Users/lute/.codex/visualizations/2026/12/07/01a24ecf-d86e-7ed2-9a38-d67a5a1c1356/Cozie%20AI%20%E5%8E%9F%E5%9E%8B.html#v1/intro'
-    : 'http://127.0.0.1:8766/index.html#v1/intro';
+  const destination = new URL('../index.html#v1/intro', document.baseURI).href;
   return `<a class="cozie-control-entry${besideSettings ? ' is-next-to-settings' : ''}" href="${destination}"
     target="_blank" rel="noopener" aria-label="Open Cozie AI">
     <img src="./assets/cozie-ip-rabbit.svg?v=blush-1" alt="">

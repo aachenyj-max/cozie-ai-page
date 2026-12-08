@@ -498,7 +498,7 @@ body.v1-active .air2-mode .air2-device-frame { visibility: hidden; }
 </head>
 <body>
   <main id="app" class="phone" aria-label="Cozie AI">
-    <iframe class="air2-device-frame" data-local-source="file:///Users/lute/Desktop/root/momcozy泌乳服务/Air2-Auto%20Switch新版/index.html" data-bundled-source="./device-air2/index.html" title="Breast Pump devices" allow="microphone" tabindex="-1" inert aria-hidden="true"></iframe>
+    <iframe class="air2-device-frame" data-source="./pump-control.html" title="Breast Pump devices" allow="microphone" tabindex="-1" inert aria-hidden="true"></iframe>
     <div id="app-content"></div>
   </main>
   <div id="cozie-v1" hidden></div>
@@ -704,7 +704,6 @@ let deviceReady = false;
 let deviceListVisible = true;
 let pendingDeviceFrom = null;
 let deviceSource;
-let deviceFallbackTimer;
 const storeKey = 'cozie-prototype-v1';
 const id = () => crypto.randomUUID();
 const samplePhoto = assetUrls['assets/sample-photo.png'];
@@ -790,8 +789,8 @@ function showSheet(type, options = {}) {
   render();
 }
 function closeSheet() {
-  if (state.calendarReturn) {
-    location.hash = state.calendarReturn;
+  if (state.calendarReturn || state.checklistReturn) {
+    location.hash = state.calendarReturn || state.checklistReturn;
     return;
   }
   state.sheet = null;
@@ -1022,10 +1021,12 @@ function devicePage() {
 window.addEventListener('resize',fitDevice);
 window.visualViewport?.addEventListener('resize',fitDevice);
 window.addEventListener('message', event => {
-  if (event.source !== deviceFrame.contentWindow ||
-      event.data?.type !== 'cozie:air2-device-list' || typeof event.data.visible !== 'boolean' ||
-      event.data.source !== deviceSource) return;
-  clearTimeout(deviceFallbackTimer);
+  if (event.source !== deviceFrame.contentWindow || event.data?.source !== deviceSource) return;
+  if (event.data.type === 'cozie:air2-open-ai') {
+    if (state?.page === 'device') location.hash = 'v1/intro';
+    return;
+  }
+  if (event.data.type !== 'cozie:air2-device-list' || typeof event.data.visible !== 'boolean') return;
   deviceReady = true;
   deviceListVisible = event.data.visible;
   const chrome = app.querySelector('.air2-chrome');
@@ -1036,7 +1037,7 @@ window.addEventListener('message', event => {
   }
 });
 function requestDeviceState() {
-  deviceFrame.contentWindow?.postMessage({ type:'cozie:air2-request-state' },'*');
+  deviceFrame.contentWindow?.postMessage({ type:'cozie:air2-request-state', canOpenAI:true },'*');
 }
 function loadDevice(entry) {
   const url = new URL(entry,location.href);
@@ -1045,11 +1046,7 @@ function loadDevice(entry) {
   deviceFrame.src = deviceSource;
 }
 deviceFrame.addEventListener('load',requestDeviceState);
-const { localSource,bundledSource } = deviceFrame.dataset;
-if (location.protocol === 'file:' && localSource) {
-  loadDevice(localSource);
-  deviceFallbackTimer = setTimeout(() => loadDevice(bundledSource),1600);
-} else loadDevice(bundledSource);
+loadDevice(deviceFrame.dataset.source);
 fitDevice();
 function hostPage() {
   const interior = '<div class="host-section"><div class="periods">' + ['Day', 'Week', 'Month'].map(period =>
@@ -1121,6 +1118,12 @@ function planSheet(sheet) {
     title = kind === 'sleep' ? 'Sleep Data' : 'Pumping Data';
     body = '<div class="periods">' + Object.keys(spec.data).map(key => button('period', key, 'secondary ' + (state.period === key ? 'active' : ''), 'data-value="' + key + '"')).join('') +
       '</div><div class="metrics">' + spec.data[state.period].map(value => '<strong>' + value + '</strong>').join('') + '</div>' + chart(kind);
+  } else if (type === 'plan-checklist') {
+    title = 'AI Lactation Plan';
+    const checklist = plan.workChecklist || [];
+    body = '<h2 class="sheet-heading">Pack for pumping at work</h2><ul class="choices">' +
+      checklist.map(item => '<li>' + (item.checked ? '✓ ' : '') + esc(item.label) + '</li>').join('') + '</ul>';
+    footer = button('close','Return to Chat','secondary');
   } else if (type === 'plan-event') {
     const event = plan.schedule.find(item => item.id === sheet.id);
     title = event ? 'Edit Schedule' : 'Add to Schedule';
@@ -2067,6 +2070,22 @@ function careTimeKey(value) {
 window.addEventListener('cozie:v1-legacy', event => {
   const { action, text: payload, records, batchId } = event.detail;
   state.demo = false;
+  if (action === 'save-work-checklist') {
+    const { items, checked } = event.detail;
+    const plan = planState('lactation');
+    const previous = plan.workChecklist;
+    plan.workChecklist = items.map((label,index) => ({ label, checked:checked.includes(index) }));
+    try {
+      localStorage.setItem(storeKey,JSON.stringify(data));
+      event.detail.saved = true;
+    } catch { plan.workChecklist = previous; }
+    return;
+  }
+  if (action === 'reset-walkthrough-batch') {
+    data.records = data.records.filter(record => !record.walkthrough);
+    save();
+    return;
+  }
   if (action === 'save-batch') {
     const { date } = event.detail;
     const original = data.records.slice();
@@ -2081,7 +2100,7 @@ window.addEventListener('cozie:v1-legacy', event => {
           (duplicate.external ? 'another caregiver' : 'you') });
       } else {
         const record = makeRecord(row.type,row.value,row.at);
-        Object.assign(record,{ date, batchId, attachmentSource:row.source });
+        Object.assign(record,{ date, batchId, attachmentSource:row.source, walkthrough:event.detail.walkthrough || undefined });
         saved.push({ type:row.type });
       }
     }
@@ -2108,6 +2127,10 @@ window.addEventListener('cozie:v1-legacy', event => {
     }
     state.calendarReturn = event.detail.returnTo || '#v1/nudge';
     return showSheet('calendar');
+  }
+  if (action === 'work-checklist') {
+    state.checklistReturn = event.detail.returnTo || '#v1/chat';
+    return showSheet('plan-checklist',{ kind:'lactation' });
   }
   if (action === 'voice') return showSheet('voice');
   if (action === 'settings') return showSheet('settings');
@@ -2251,6 +2274,29 @@ v1Ui.textContent = `
   .v1-index .row a:last-child { padding-inline:8px; }
   .v1-composer-entry { position:absolute; z-index:2; left:48px; right:49px; inset-block:6px; width:calc(100% - 97px); font:inherit; font-size:16px; border:0; outline:0; background:transparent; }
   .v1-composer-entry::placeholder { color:#9f969b; }
+  .v1-progress { min-height:24px; color:#67555d; display:flex; align-items:center; gap:8px; }
+  .v1-progress::before { content:""; flex:0 0 7px; height:7px; border-radius:50%; background:#b63355; animation:v1-pulse 850ms ease-in-out infinite alternate; }
+  @keyframes v1-pulse { from { opacity:.35; } to { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .v1-progress::before { animation:none; } }
+  .v1-send.v1-stop { display:grid; place-items:center; }
+  .v1-stop::before { content:""; width:11px; height:11px; background:white; border-radius:2px; }
+  .v1-checklist-row { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 12px; border-radius:12px; background:#f9f7f5; }
+  .v1-checklist-row input { appearance:none; display:grid; place-items:center; width:20px; height:20px; flex:none; border:1px solid #a99b9d; border-radius:50%; }
+  .v1-checklist-row input:checked { background:#240f1b; border-color:#240f1b; }
+  .v1-checklist-row input:checked::after { content:""; width:8px; height:5px; border:solid white; border-width:0 0 1.5px 1.5px; transform:translateY(-1px) rotate(-45deg); }
+  .v1-checklist .v1-guide-actions { justify-content:space-between; flex-wrap:wrap; }
+  .v1-checklist .v1-guide-actions button { min-height:44px; }
+  .v1-checklist .v1-guide-actions button:not(.primary) { color:#67555d; background:#f9f7f5; opacity:1; }
+  .v1-progress-retry { justify-self:start; padding:6px 14px; border-radius:20px; border:1px solid #e6dadd; }
+  .v1-walkthroughs { padding:0 0 14px; border-bottom:1px solid #eee5e8; }
+  .v1-walkthroughs p { margin:10px 0; }
+  .v1-walkthroughs button { display:block; padding:6px 2px; min-height:42px; text-align:left; color:var(--cozie-brand); }
+  .v1-quick-actions { right:0; overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain; padding:2px 15px 2px 0; scroll-padding-right:15px; user-select:none; }
+  .v1-quick-actions button { cursor:pointer; }
+  .v1-quick-actions button:focus-visible { outline-offset:-2px; }
+  .v1-quick-actions button:active { background:#fff1f3; }
+  .v1-quick-actions[data-dragging], .v1-quick-actions[data-dragging] button { cursor:grabbing; }
+  .v1-quick-actions img { pointer-events:none; }
   .v1-conversation { position:absolute; inset:120px 0 158px; overflow:auto; overscroll-behavior:contain; padding:4px 16px 14px; scroll-padding:12px; }
   .v1-conversation:focus-visible { outline:2px solid var(--cozie-brand); outline-offset:-2px; }
   .v1-conversation > .v1-turn + .v1-turn { margin-top:24px; }
@@ -2387,7 +2433,7 @@ const v1State = {
   memory: true, notes: {}, forgotten: {}, batchDraft: null, batchReview: null,
 };
 const v1StoredKeys = ['health','healthConnected','care','monitor','reportReady','memory','notes','forgotten',
-  'mood','diaryNote','diaryEntries','firstBabyPhoto','welcomeSeen','deliveryTime','deliveryOff','fewerInsights','insightDay','reminders','conversation'];
+  'mood','diaryNote','diaryEntries','firstBabyPhoto','welcomeSeen','deliveryTime','deliveryOff','fewerInsights','insightDay','reminders','conversation','workChecklist'];
 try {
   const stored = JSON.parse(localStorage.getItem('cozie-v1-design') || '{}');
   for (const key of v1StoredKeys) if (stored[key] !== undefined) v1State[key] = stored[key];
@@ -2530,12 +2576,74 @@ function v1Edit(title, value, save, multiline = false) {
   }, true]]));
   v1Dialog(title, content);
 }
+let v1Response;
+let v1StoppedResponse;
+function v1ClearResponse() {
+  clearTimeout(v1Response?.timer);
+  v1Response = null;
+  v1StoppedResponse = null;
+}
+function v1Generate({ scene = 'chat', question, steps, text, done, stopped, index }) {
+  if (v1Response) return;
+  v1StoppedResponse = null;
+  const response = { scene, question, steps, text, index, status:steps[0], partial:null, done, stopped };
+  v1Response = response;
+  v1Go(scene);
+  const update = (after, callback) => {
+    response.timer = setTimeout(() => { if (v1Response === response) callback(); },after);
+  };
+  const finish = () => {
+    v1Response = null;
+    done();
+  };
+  update(1080,() => {
+    response.status = steps[1];
+    v1Canvas.querySelectorAll('.v1-progress').forEach(node => { node.textContent = response.status; });
+    update(1220,() => {
+      const output = typeof text === 'function' ? text() : text;
+      if (!output || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+      const line = v1Canvas.querySelector('.v1-progress');
+      if (!line) return finish();
+      line.classList.remove('v1-progress');
+      line.removeAttribute('role');
+      let cursor = 0;
+      const write = () => {
+        cursor += Math.max(5,Math.ceil(output.length / 22));
+        response.partial = output.slice(0,cursor);
+        line.textContent = response.partial;
+        const conversation = line.closest('.v1-conversation');
+        if (conversation) conversation.scrollTop = conversation.scrollHeight;
+        if (cursor >= output.length) update(110,finish);
+        else update(31,write);
+      };
+      write();
+    });
+  });
+}
+function v1StopResponse() {
+  const response = v1Response;
+  if (!response) return;
+  v1ClearResponse();
+  if (response.stopped) return response.stopped();
+  v1StoppedResponse = response;
+  v1Render();
+}
+function v1ResponseMarkup(response) {
+  const pending = response === v1Response;
+  const line = v1Element('p',pending ? response.partial ?? response.status : 'Response stopped.',
+    pending && response.partial === null ? 'v1-progress' : '');
+  if (pending && response.partial === null) line.setAttribute('role','status');
+  const nodes = [line];
+  if (!pending) nodes.push(v1ConversationButton('Retry',() => v1Generate(response),'v1-progress-retry'));
+  return nodes;
+}
 function v1ResetChat() {
+  v1ClearResponse();
   Object.assign(v1State, {
     question: '', questionSource: null, healthDraft: null, healthReturn: null,
     reportOnly: false, reportReturn: null, checkupFollowUp: null, historyReturn: null,
     batchDraft: null, batchReview: null, memoryFromAnswer: false, expertQuestion: '', expertScroll: 0, slide: null, diaryReply: null,
-    conversation: [], chatDraft:'', chatFocus:null,
+    conversation: [], chatDraft:'', chatFocus:null, referenceQuestion:null,
   });
   v1Save();
 }
@@ -2546,7 +2654,7 @@ function v1NewChat() {
 function v1EnterCozie() {
   if (v1OnboardingScenes.has(v1State.scene)) return;
   v1ResetChat();
-  if (v1MaybeWelcome('intro')) return;
+  if (v1State.walkthrough !== 'data' && v1MaybeWelcome('intro')) return;
   v1Go('intro');
 }
 function v1OpenHistory() {
@@ -2575,7 +2683,8 @@ function v1Chat() {
     v1Node(2592).replaceWith(turn);
   }
   const turns = v1State.conversation || [];
-  if (turns.length && !v1State.diaryReply) content.replaceChildren();
+  const response = v1Response ?? v1StoppedResponse;
+  if ((turns.length || response) && !v1State.diaryReply) content.replaceChildren();
   const asked = new Set(turns.map(turn => v1QuestionKey(turn.question)));
   turns.forEach((turn,index) => {
     const article = v1Element('article',undefined,'v1-turn');
@@ -2589,9 +2698,13 @@ function v1Chat() {
       if (active) article.append(v1Element('p',topic.intro));
       article.append(v1FollowUpCard(turn.followUp,index));
     }
-    if (!active) {
+    if (v1Response) article.querySelectorAll('form, .v1-guide-summary').forEach(node => { node.inert = true; });
+    if (response?.index === index) {
+      article.append(...v1ResponseMarkup(response));
+    } else if (!active) {
       const reply = turn.followUp ? topic.complete(turn.followUp.answers) : turn.reply;
       article.append(v1Element('p',reply));
+      if (turn.checklist) article.append(v1Checklist());
       if (index === turns.length - 1) {
         const suggestions = topic?.suggestions || [];
         const available = suggestions.filter(question => !asked.has(v1QuestionKey(question))).slice(0,3);
@@ -2600,7 +2713,15 @@ function v1Chat() {
     }
     content.append(article);
   });
-  if (turns.length) content.scrollTop = content.scrollHeight;
+  if (response && response.index === undefined) {
+    const article = v1Element('article',undefined,'v1-turn');
+    const assistant = mark.cloneNode(true);
+    assistant.removeAttribute('data-node-id');
+    assistant.querySelectorAll('[data-node-id]').forEach(node => node.removeAttribute('data-node-id'));
+    article.append(v1Element('p',response.question,'v1-user-bubble'),assistant,...v1ResponseMarkup(response));
+    content.append(article);
+  }
+  if (turns.length || response) content.scrollTop = content.scrollHeight;
 }
 
 const v1ConversationTopics = {
@@ -2643,7 +2764,7 @@ function v1ConversationReply(value) {
     return { reply:'What are you trying to work around at night: a missed feed, a shift at work, or a change to your usual routine?' };
   }
   if (/pack|bring|清单|带什么/i.test(value) && /pump|work|泵奶|上班/i.test(value)) {
-    return { topic:'work', reply:'Set out your pump and parts, milk containers, and a cooler with ice packs before you leave.' };
+    return { topic:'work', checklist:true, reply:'Here’s a short list to pack the night before work.' };
   }
   if (/protect.*break|calendar.*break|breaks.*calendar|安排.*休息/i.test(value)) {
     return { topic:'work', reply:'Block breaks around the meetings you can’t move. Add travel and setup time, plus a backup window if the day runs late.' };
@@ -2739,7 +2860,12 @@ function v1FollowUpCard(card,index) {
     card.answers = answers;
     card.submitted = true;
     delete card.edit;
-    refresh('edit');
+    v1Save();
+    v1Generate({
+      index, steps:['Thinking…','Putting your plan together…'],
+      text:v1ConversationTopics[v1State.conversation[index].topic].complete(answers),
+      done:() => refresh('edit'),
+    });
   };
   const next = v1Element('button',last ? 'Done' : 'Next','primary');
   next.type = 'submit';
@@ -2776,23 +2902,100 @@ function v1SuggestedQuestions(questions) {
   return section;
 }
 
+const v1ChecklistItems = ['Pump and clean parts','Milk storage containers','Cooler and ice packs','Power adapter or charger'];
+function v1Checklist() {
+  const checklist = v1State.workChecklist ??= { checked:[] };
+  const card = v1Element('section',undefined,'v1-guide-card v1-checklist');
+  card.setAttribute('aria-label','Pack for pumping at work');
+  const title = v1Element('h2','Pack for pumping at work');
+  const count = v1Element('small');
+  const updateCount = () => { count.textContent = checklist.checked.length + ' of ' + v1ChecklistItems.length + ' ready'; };
+  updateCount();
+  card.append(title,count);
+  const syncPlan = action => {
+    const detail = { action, items:v1ChecklistItems, checked:checklist.checked };
+    dispatchEvent(new CustomEvent('cozie:v1-legacy',{ detail }));
+    return detail.saved;
+  };
+  for (const [index,item] of v1ChecklistItems.entries()) {
+    const row = v1Element('label',undefined,'v1-checklist-row');
+    const check = v1Element('input');
+    check.type = 'checkbox';
+    check.checked = checklist.checked.includes(index);
+    check.onchange = () => {
+      const previous = checklist.checked;
+      checklist.checked = check.checked ? [...previous,index] : previous.filter(value => value !== index);
+      if (checklist.saved && !syncPlan('save-work-checklist')) {
+        checklist.checked = previous;
+        check.checked = !check.checked;
+        return v1Toast('Couldn’t update your plan. Try again.');
+      }
+      v1Save();
+      updateCount();
+    };
+    row.append(check,v1Element('span',item));
+    card.append(row);
+  }
+  const actions = v1Element('div',undefined,'v1-guide-actions');
+  const save = v1ConversationButton(checklist.saved ? 'View saved plan' : 'Save to my plan',() => {
+    if (checklist.saved) return v1Legacy('work-checklist');
+    if (!syncPlan('save-work-checklist')) return v1Toast('Couldn’t save your plan. Try again.');
+    checklist.saved = true;
+    v1Save();
+    save.textContent = 'View saved plan';
+    v1Toast('Saved to your lactation plan.');
+  },'primary');
+  const reminder = v1ConversationButton(checklist.reminder ? 'Reminder set · Sun 8 PM' : 'Remind me · Sun 8 PM',() => {
+    if (checklist.reminder) return;
+    const due = new Date();
+    due.setDate(due.getDate() + (7 - due.getDay()) % 7);
+    due.setHours(20,0,0,0);
+    if (due <= new Date()) due.setDate(due.getDate() + 7);
+    checklist.reminder = due.getTime();
+    v1Save();
+    reminder.textContent = 'Reminder set · Sun 8 PM';
+    reminder.disabled = true;
+    v1Toast('Reminder set for Sunday at 8 PM.');
+  });
+  reminder.disabled = Boolean(checklist.reminder);
+  actions.append(save,reminder);
+  card.append(actions);
+  return card;
+}
 function v1Draft(text) {
   const value = text.trim();
-  if (!value) return;
-  if (/checkup|health report/i.test(value)) return v1Ask(value,'report');
-  if (/apple health/i.test(value)) return v1Ask(value,'health');
-  if (/baby monitor/i.test(value)) return v1Ask(value,'monitor');
-  if (/care log/i.test(value)) return v1Ask(value,'care');
+  if (!value || v1Response) return;
+  const generate = (done, text, lookup) => v1Generate({
+    question:value, text, done,
+    steps:['Thinking…',lookup ? 'Checking ' + lookup + '…' : 'Preparing your reply…'],
+  });
+  for (const [pattern, key] of [
+    [/checkup|health report/i,'report'],[/apple health/i,'health'],
+    [/baby monitor/i,'monitor'],[/care log/i,'care'],
+  ]) {
+    if (pattern.test(value)) return v1Ask(value,key);
+  }
+  const reference = /milk.*(out|store)|储奶/i.test(value) ? 'quote' :
+    /pumping at work.*first week|返岗第一周/.test(value.toLowerCase()) ? 'points' : null;
+  if (reference) {
+    return generate(() => { v1State.referenceQuestion = value; v1Go(reference); },
+      v1ReferenceIntros[reference],'trusted health resources');
+  }
   const reply = v1ConversationReply(value);
-  if (reply) return v1AddConversationTurn(value,reply);
-  if (/growth spurt|cluster feed|getting enough (?:breast )?milk|enough milk|feed.*every hour|猛长期|密集喂养|频繁吃奶|喂奶频繁|奶[量水]够不够|吃饱|吃奶够不够/i.test(value)) {
-    v1State.expertQuestion = value;
-    v1State.expertScroll = 0;
-    return v1Go('experts');
+  if (reply) {
+    const text = reply.followUp ? v1ConversationTopics[reply.topic].intro : reply.reply;
+    return generate(() => v1AddConversationTurn(value,reply),text);
+  }
+  if (/growth spurt|cluster feed|getting enough (?:breast )?milk|enough milk|feed.*every hour|猛长期|密集喂养|频繁吃奶|奶[量水]够不够|吃饱|吃奶够不够/i.test(value)) {
+    return generate(() => {
+      v1State.expertQuestion = value;
+      v1State.expertScroll = 0;
+      v1Go('experts');
+    },v1ExpertIntro,'trusted health resources');
   }
   if (/sleep|slept|woke|wake|夜醒|睡眠/i.test(value)) return v1Ask(value);
-  if (/milk.*(out|store)|储奶/i.test(value)) return v1Go('quote');
-  return v1AddConversationTurn(value,{ reply:'I can help with care records, connected devices, checkup reports, or planning a daily routine. What would you like to focus on?' });
+  const fallback = 'I can help with care records, connected devices, checkup reports, or planning a daily routine. What would you like to focus on?';
+  return generate(() => v1AddConversationTurn(value,{ reply:fallback }),fallback);
 }
 function v1Composer() {
   const bar = v1Canvas.querySelector('[data-name="Shell/Input bar"]');
@@ -2821,7 +3024,14 @@ function v1Composer() {
   input.onkeydown = event => {
     if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit(); }
   };
-  if (!inChat && v1State.scene !== 'intro') return;
+  if (v1Response) {
+    input.disabled = true;
+    for (const icon of icons) icon.hidden = true;
+    const stop = v1ConversationButton(undefined,v1StopResponse,'v1-send v1-stop');
+    stop.setAttribute('aria-label','Stop generating');
+    bar.append(stop);
+    return;
+  }
   const send = v1ConversationButton('↑',submit,'v1-send');
   send.setAttribute('aria-label','Send message');
   bar.append(send);
@@ -3070,11 +3280,14 @@ const v1ReminderTypes = {
     'Bonnie’s feeds have been closer together today. Feed frequency is one piece of the picture. I’ve pulled together what to watch for.'],
   plan: ['Evening pump · 9:00 PM','Your planned session is coming up. Want a quick check-in?',
     'Your evening pump is on the plan for 9:00 PM. Take a moment to check whether that timing still works for you.'],
+  pack: ['Pack for pumping at work','Your packing reminder is due. Want to open your checklist?',
+    'Here’s a short list to pack the night before work.'],
   device: ['Baby Monitor · connection interrupted','The latest device update didn’t come through. Want to check what’s available?',
     'The Baby Monitor missed its latest update. Check the monitor connection in Device before relying on new readings.'],
 };
 let v1ActiveReminder;
 let v1ReminderTimer;
+let v1ActiveReminderDemo = false;
 function v1NextReminder(surface) {
   const prefs = v1State.reminders ??= {};
   if (prefs.enabled === false) return;
@@ -3095,6 +3308,8 @@ function v1NextReminder(surface) {
   const activeDays = new Set(previous.map(record => v1DayKey(new Date(record.updated)))).size;
   const increased = activeDays >= 2 && current >= Math.ceil(previous.length / activeDays * 1.5);
   const candidates = [];
+  const checklist = v1State.workChecklist;
+  if (checklist?.reminder && !checklist.reminderDelivered && checklist.reminder <= +now) candidates.push('pack');
   if (minutes >= 20*60+30 && minutes <= 21*60) candidates.push('plan');
   if (surface === 'device' && (v1State.deviceAlert || !records.length)) candidates.push('device');
   if (increased || (surface === 'nudge' && !records.length)) candidates.push('feeding');
@@ -3105,6 +3320,7 @@ function v1NextReminder(surface) {
   });
   if (!type) return;
   prefs.shown.push(type);
+  if (type === 'pack') checklist.reminderDelivered = true;
   v1ActiveReminder = {type,count:increased ? current : null};
   v1Save();
   clearTimeout(v1ReminderTimer);
@@ -3116,16 +3332,18 @@ function v1FinishReminder(action) {
   if (!type) return;
   clearTimeout(v1ReminderTimer);
   v1ActiveReminder = null;
-  prefs.pending = action === 'later' ? type : null;
+  prefs.pending = action === 'later' && !v1ActiveReminderDemo ? type : null;
   prefs.dismissals ??= {};
   if (action === 'dismiss') {
     prefs.dismissals[type] = {count:(prefs.dismissals[type]?.count || 0)+1,time:Date.now()};
   } else if (action === 'open' || action === 'later') {
     delete prefs.dismissals[type];
   }
+  v1ActiveReminderDemo = false;
   v1Save();
   if (action === 'open') {
     v1ResetChat();
+    if (type === 'pack') return v1Draft('What should I pack for pumping at work?');
     const [title,,reply] = v1ReminderTypes[type];
     v1State.diaryReply = [title,reply];
     v1Go('chat');
@@ -3144,6 +3362,12 @@ function v1NudgeActions() {
   return actions;
 }
 function v1RenderNudge() {
+  if (v1State.walkthrough === 'data') {
+    if (v1Node(5512)) v1Node(5512).hidden = true;
+    const tail = v1Node(5521);
+    if (tail) { tail.hidden = true; if (tail.nextElementSibling) tail.nextElementSibling.hidden = true; }
+    return;
+  }
   v1NextReminder('nudge');
   const prefs = v1State.reminders ??= {};
   const card = v1Node(5512);
@@ -3427,14 +3651,29 @@ function v1BatchCompose(draft) {
   const send = v1BatchButton('',() => {
     const care = draft.files.some(file => file.sample !== undefined) || v1BatchIntent.test([draft.text,...draft.files.map(file => file.name)].join(' '));
     v1State.batchReview = { ...draft, rows:[], failures:[], care, expanded:false };
-    if (care) v1BatchRecognize(v1State.batchReview);
     v1State.batchDraft = null;
-    v1Go('review');
+    if (!care) return v1Go('review');
+    v1GenerateBatch(v1State.batchReview,draft);
   },'v1-batch-send','Send attachments');
   const sendIcon = v1Node(3763);
   sendIcon.replaceWith(send);
   send.append(sendIcon);
   v1BatchRenderDraft(draft);
+}
+function v1GenerateBatch(review, draft) {
+  v1Generate({
+    scene:'review', steps:['Reading attachments…','Organizing care records…'],
+    done:() => { v1BatchRecognize(review); v1Render(); },
+    stopped:() => {
+      if (draft) {
+        v1State.batchDraft = draft;
+        v1State.batchReview = null;
+        v1Go('batch');
+        return;
+      }
+      v1Render();
+    },
+  });
 }
 function v1BatchRecognize(review, files = review.files) {
   review.care = true;
@@ -3510,7 +3749,7 @@ function v1BatchSave(review) {
   const records = reviewed.filter(row => row.selected);
   if (!records.length || records.some(row => !row.at)) return;
   const batchId = crypto.randomUUID();
-  const detail = { action:'save-batch', batchId, date:review.date, records };
+  const detail = { action:'save-batch', batchId, date:review.date, records, walkthrough:review.walkthrough };
   dispatchEvent(new CustomEvent('cozie:v1-legacy',{ detail }));
   if (!detail.result) return v1Toast('Couldn’t save records. Try again.');
   (review.results ??= []).push({ ...detail.result, batchId, reviewed });
@@ -3606,6 +3845,16 @@ function v1BatchRenderReview(review) {
   sent.classList.add('v1-batch-strip');
   sent.replaceChildren(...review.files.map(file => v1BatchTile(file)));
   sent.scrollLeft = sent.scrollWidth;
+  if (v1Response?.scene === 'review') {
+    card.hidden = true;
+    const [status] = v1ResponseMarkup(v1Response);
+    const message = v1Node(3792);
+    message.classList.add('v1-progress');
+    message.setAttribute('role','status');
+    message.textContent = status.textContent;
+    return;
+  }
+  card.hidden = false;
   const rows = review.rows.filter(row => !row.saved).sort((a,b) => Number(!b.at) - Number(!a.at));
   const selected = rows.filter(row => row.selected);
   const unclear = rows.filter(row => !row.at).length;
@@ -3614,6 +3863,8 @@ function v1BatchRenderReview(review) {
   const summary = review.care ? 'I found ' + count(review.rows.length,'record') + ' in ' + count(review.files.length,'file') + '. ' +
     (unclear === 1 ? 'One needs a quick check.' : unclear > 1 ? unclear + ' need a quick check.' : rows.length ? 'Review the records before saving.' : '') :
     'I received ' + count(review.files.length,'attachment') + '. Would you like to review care records from these files?';
+  v1Node(3792).classList.remove('v1-progress');
+  v1Node(3792).removeAttribute('role');
   v1Put(3792,summary);
   const focus = v1Shadow.activeElement;
   const label = card.contains(focus) ? focus.getAttribute('aria-label') : null;
@@ -3622,7 +3873,7 @@ function v1BatchRenderReview(review) {
   if (sample && review.care) card.append(v1Element('p','Sample recognition for this prototype','v1-batch-disclosure'));
   if (!review.care) {
     const prompt = v1Element('div',undefined,'v1-batch-footer');
-    prompt.append(v1BatchButton('Review care records',() => { v1BatchRecognize(review); v1BatchRenderReview(review); },'primary'));
+    prompt.append(v1BatchButton('Review care records',() => v1GenerateBatch(review),'primary'));
     card.append(prompt);
   }
   for (const result of review.results ?? []) v1BatchResult(card,review,result);
@@ -3780,13 +4031,18 @@ function v1ExpertCareComparison() {
   }
 }
 let v1ReaderWheelAt = 0;
+const v1ExpertIntro = 'That can feel worrying. Frequent feeds can happen in clusters, and these signs can help you look at the bigger picture.';
+const v1ReferenceIntros = {
+  quote:'Up to 4 hours at 77°F (25°C) or cooler. Here’s the matching entry in the CDC storage chart.',
+  points:'Here are three tips from the USDA breastfeeding guide.',
+};
 function v1Expert(scene) {
   if (scene === 'experts') {
     const carousel = v1Node(2972);
     carousel.classList.add('v1-expert-carousel');
     carousel.style.width = '100%';
     if (v1State.expertQuestion) v1Node(2969).querySelector('p').textContent = v1State.expertQuestion;
-    v1Put(2971,'That can feel worrying. Frequent feeds can happen in clusters, and these signs can help you look at the bigger picture.');
+    v1Put(2971,v1ExpertIntro);
     v1ExpertCards.forEach((card,index) => {
       let tile = index < 3 ? v1Node(card.id) : null;
       const art = v1ExpertArt(index,tile?.firstElementChild);
@@ -3895,12 +4151,14 @@ function v1Expert(scene) {
   if (scene === 'quote' || scene === 'points') {
     const quote = scene === 'quote';
     const source = quote ? sourcePdfs.storage : sourcePdfs.work;
+    const userMessage = v1Node(quote ? 3512 : 3549)?.querySelector('p');
+    if (userMessage && v1State.referenceQuestion) userMessage.textContent = v1State.referenceQuestion;
     if (quote) {
-      v1Put(3514,'Up to 4 hours at 77°F (25°C) or cooler. Here’s the matching entry in the CDC storage chart.');
+      v1Put(3514,v1ReferenceIntros.quote);
       v1Put(3519,'“Freshly Expressed or Pumped” · “Up to 4 Hours” at 77°F (25°C) or colder.');
       v1Put(3525,'Thawed milk and milk left over from a feeding have different limits. See the other rows in the same chart.');
     } else {
-      v1Put(3551,'Here are three tips from the USDA breastfeeding guide.');
+      v1Put(3551,v1ReferenceIntros.points);
       v1Put(3557,'Pump about as often as your baby normally feeds while you’re away.');
       v1Put(3561,'Practice pumping at home before you return to work.');
       v1Put(3565,'Bring a cooler with ice packs if you don’t have a fridge.');
@@ -3941,9 +4199,8 @@ function v1Night(scene) {
     const example = v1Canvas.querySelector('[data-node-id="I1:4873;2348:40487"]');
     v1SetPdfLink(example,sourcePdfs.feeding,'Source ↗');
   }
-  const links = { 'Lactation Plan':'night-pump', 'BB Sleep Forecast':'night-sleep', 'Smart Log':'night-log' };
   for (const node of v1Canvas.querySelectorAll('p')) {
-    const key = links[node.textContent.trim()];
+    const key = v1QuickActionRoutes[node.textContent.trim()];
     if (key) v1Clickable(node.parentElement, node.textContent.trim(), () => v1Go(key));
   }
   const target = [...v1Canvas.querySelectorAll('p')].find(p => /^Chat (with|about)/.test(p.textContent.trim()));
@@ -3953,10 +4210,106 @@ function v1Night(scene) {
     v1Clickable(insight?.parentElement,'View Insight',() => v1Go('personal'));
   }
 }
+const v1QuickActionRoutes = { 'Lactation Plan':'night-pump', 'Smart Log':'night-log', 'BB Sleep Forecast':'night-sleep' };
+function v1AnswerQuickActions() {
+  const strip = v1Node(2321);
+  strip.classList.add('v1-quick-actions');
+  strip.setAttribute('role','group');
+  strip.setAttribute('aria-label','Recommended actions');
+  const chips = [...strip.children];
+  const voice = chips[0].cloneNode(true);
+  [voice,...voice.querySelectorAll('[data-node-id]')].forEach(node => node.removeAttribute('data-node-id'));
+  voice.querySelector('p').textContent = 'Voice Log';
+  chips.push(voice);
+  const buttons = chips.map(chip => {
+    const text = chip.querySelector('p');
+    const label = text.textContent;
+    const open = label === 'Voice Log' ? () => v1Legacy('voice') : () => v1Go(v1QuickActionRoutes[label]);
+    const button = v1ConversationButton(undefined,open,chip.className);
+    if (chip.dataset.nodeId) button.dataset.nodeId = chip.dataset.nodeId;
+    text.replaceWith(v1Element('span',label,text.className));
+    button.append(...chip.children);
+    button.querySelector('img').draggable = false;
+    return button;
+  });
+  strip.replaceChildren(...buttons);
+
+  let drag = null;
+  let dragged = false;
+  strip.onpointerdown = event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    dragged = false;
+    drag = { id:event.pointerId, x:event.clientX, offset:strip.scrollLeft,
+      scale:strip.getBoundingClientRect().width / strip.offsetWidth };
+  };
+  strip.onpointermove = event => {
+    if (!drag || drag.id !== event.pointerId || !event.buttons) return;
+    const distance = event.clientX - drag.x;
+    if (!dragged && Math.abs(distance) < 6) return;
+    if (!dragged) {
+      dragged = true;
+      strip.dataset.dragging = '';
+      strip.setPointerCapture(event.pointerId);
+    }
+    strip.scrollLeft = drag.offset - distance / drag.scale;
+  };
+  const endDrag = () => { drag = null; delete strip.dataset.dragging; };
+  strip.onpointerup = endDrag;
+  strip.onpointercancel = endDrag;
+  strip.onlostpointercapture = endDrag;
+  strip.addEventListener('click',event => {
+    if (!dragged || !event.detail) return;
+    dragged = false;
+    event.stopPropagation();
+  },true);
+  strip.onkeydown = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const index = buttons.indexOf(event.target);
+    const next = buttons[index + (event.key === 'ArrowRight' ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+}
+function v1StartWalkthrough(key) {
+  v1ResetChat();
+  v1State.walkthrough = key;
+  if (v1ActiveReminderDemo) {
+    v1ActiveReminder = null;
+    clearTimeout(v1ReminderTimer);
+    v1ActiveReminderDemo = false;
+  }
+  if (key === 'data') return v1Go('nudge');
+  if (key === 'expert') return v1Go('chat');
+  if (key === 'nudge') {
+    clearTimeout(v1ReminderTimer);
+    v1ActiveReminderDemo = true;
+    v1ActiveReminder = { type:'feeding', count:null };
+    return v1Go('nudge');
+  }
+  if (key === 'letter') {
+    v1State.letterResume = 'index';
+    return v1Go('letter');
+  }
+  dispatchEvent(new CustomEvent('cozie:v1-legacy',{ detail:{ action:'reset-walkthrough-batch' } }));
+  v1State.batchDraft = { ...v1BatchNew(true), walkthrough:true };
+  v1Go('batch');
+}
 function v1Index() {
   const container = document.createElement('main');
   container.className = 'v1-index';
   container.innerHTML = '<a href="#v1/intro">‹ Cozie AI</a><h1>Cozie AI 1.0</h1>';
+  const walkthroughs = v1Element('section',undefined,'v1-walkthroughs');
+  walkthroughs.append(v1Element('h2','Demo 走查'),
+    v1Element('p','每次从这里进入都会开启新对话。主动提醒和批量记录使用固定样例。'));
+  for (const [key,label] of [
+    ['data','01 · 懂你智能'],
+    ['expert','02 · 专业可信'],
+    ['nudge','03 · 主动贴心：提醒'],
+    ['letter','03 · 主动贴心：欢迎信与日记'],
+    ['batch','04 · 低负担记录'],
+  ]) walkthroughs.append(v1ConversationButton(label,() => v1StartWalkthrough(key)));
+  container.append(walkthroughs);
   for (const [title, rows] of v1Groups) {
     const group = document.createElement('section');
     const header = document.createElement('h2');
@@ -4013,6 +4366,7 @@ function v1Render() {
     return v1Render();
   }
   const key = namespace === 'v1' ? screen || 'intro' : !namespace ? 'nudge' : '';
+  if ((v1Response ?? v1StoppedResponse) && (v1Response ?? v1StoppedResponse).scene !== key) v1ClearResponse();
   if (['follow','choices','suggestions'].includes(key)) {
     const question = key === 'suggestions' ? v1ConversationTopics.work.suggestions[0] : v1ConversationTopics.work.sample;
     const turns = v1State.conversation ??= [];
@@ -4288,14 +4642,31 @@ function v1Health(scene) {
     v1Bind(2708,'Select checkup report',v1CheckupPicker,1);
     v1Bind(2723,'Upload PDF',v1CheckupPicker,1);
     v1Bind(2725,'Later',v1AfterCheckup,1);
+    if (v1State.walkthrough === 'data' && !v1State.checkupFollowUp) {
+      const sample = v1ConversationButton('Use sample checkup PDF',() => {
+        v1State.reportReady = true;
+        v1State.checkupFollowUp = 'Bonnie_6_week_checkup.pdf';
+        v1Save();
+        v1Render();
+      },'v1-progress-retry');
+      sample.style.cssText = 'position:absolute;left:16px;top:682px;min-height:36px';
+      v1Canvas.firstElementChild.append(sample);
+    }
   }
 }
 function v1Ask(question, source) {
-  v1State.question = question;
-  v1State.questionSource = source;
-  v1Go('personal');
+  const guide = ['care','health','report','monitor'].includes(source) && v1SourceConnected(source);
+  const text = guide ? 'I can help you check what was recorded. Here’s what I can see:' :
+    !source ? 'That sounds like a long night. Here’s what I can see:' :
+    'I hear you. There’s no connected data relevant to this question yet.';
+  v1Generate({ question, steps:['Thinking…','Preparing your reply…'], text, done:() => {
+    v1State.question = question;
+    v1State.questionSource = source;
+    v1Go('personal');
+  } });
 }
 function v1Answer() {
+  v1AnswerQuickActions();
   const question = v1State.question || v1SleepQuestion;
   const focus = v1State.questionSource;
   const isSleepQuestion = !focus || (focus === 'care' && question === v1SleepQuestion);

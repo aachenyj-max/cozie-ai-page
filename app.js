@@ -7,7 +7,6 @@ let deviceReady = false;
 let deviceListVisible = true;
 let pendingDeviceFrom = null;
 let deviceSource;
-let deviceFallbackTimer;
 const storeKey = 'cozie-prototype-v1';
 const id = () => crypto.randomUUID();
 const samplePhoto = 'assets/sample-photo.png';
@@ -331,7 +330,6 @@ window.addEventListener('message', event => {
     return;
   }
   if (event.data.type !== 'cozie:air2-device-list' || typeof event.data.visible !== 'boolean') return;
-  clearTimeout(deviceFallbackTimer);
   deviceReady = true;
   deviceListVisible = event.data.visible;
   const chrome = app.querySelector('.air2-chrome');
@@ -351,13 +349,7 @@ function loadDevice(entry) {
   deviceFrame.src = deviceSource;
 }
 deviceFrame.addEventListener('load',requestDeviceState);
-const { localSource,bundledSource } = deviceFrame.dataset;
-const localPreview = location.origin === 'http://127.0.0.1:8766' ? 'http://127.0.0.1:8765/index.html' : null;
-const preferredDevice = location.protocol === 'file:' ? localSource : localPreview;
-if (preferredDevice) {
-  loadDevice(preferredDevice);
-  deviceFallbackTimer = setTimeout(() => loadDevice(bundledSource),1600);
-} else loadDevice(bundledSource);
+loadDevice(deviceFrame.dataset.source);
 fitDevice();
 function hostPage() {
   const interior = '<div class="host-section"><div class="periods">' + ['Day', 'Week', 'Month'].map(period =>
