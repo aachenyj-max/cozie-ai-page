@@ -8,7 +8,7 @@
     <div class="cozie-sheet-scrim" aria-hidden="true"></div>
     <section id="cozie-sheet" class="cozie-sheet" role="dialog" aria-modal="true" aria-label="Cozie AI">
       <div class="cozie-sheet-grip" aria-hidden="true"></div>
-      <button type="button" class="cozie-sheet-expand" aria-label="Expand conversation" aria-pressed="false">⛶</button>
+      <button type="button" class="cozie-sheet-expand" aria-label="Expand conversation" aria-pressed="false" hidden><img src="./assets/cozie-sheet-figma-expand.png" alt=""></button>
       <button type="button" class="cozie-sheet-close" aria-label="Close Cozie AI"><img src="./assets/cozie-sheet-close.svg" alt=""></button>
       <iframe class="cozie-sheet-frame" title="Cozie AI conversation"></iframe>
       <span tabindex="0" class="cozie-sheet-focus-end"></span>
@@ -18,6 +18,8 @@
   const scrim = layer.querySelector('.cozie-sheet-scrim');
   const sheet = layer.querySelector('.cozie-sheet');
   const close = layer.querySelector('.cozie-sheet-close');
+  const expand = layer.querySelector('.cozie-sheet-expand');
+  const closeIcon = close.querySelector('img');
   const grip = layer.querySelector('.cozie-sheet-grip');
   const frame = layer.querySelector('iframe');
   const frameUrl = new URL(location.href);
@@ -50,7 +52,9 @@
 
   function sendSession() {
     if (!frameReady || !hasPendingSession || layer.inert) return;
-    frame.contentWindow.postMessage({type:'cozie-pump-session', id:pendingSession}, frameOrigin);
+    frame.contentWindow.postMessage({
+      type:'cozie-pump-session', id:pendingSession, rabbitToolbar:sheet.classList.contains('cozie-rabbit-sheet')
+    }, frameOrigin);
     pendingSession = null;
     hasPendingSession = false;
   }
@@ -58,6 +62,12 @@
   function openSheet(button) {
     if (layer.classList.contains('is-open')) return;
     opener = button;
+    const rabbitToolbar = button.matches('.cozie-control-entry, [data-pump-control-alert]');
+    sheet.classList.toggle('cozie-rabbit-sheet', rabbitToolbar);
+    closeIcon.src = rabbitToolbar ? './assets/cozie-sheet-figma-close.svg' : './assets/cozie-sheet-close.svg';
+    expand.hidden = !rabbitToolbar;
+    expand.setAttribute('aria-label', 'Expand conversation');
+    expand.setAttribute('aria-pressed', 'false');
     shell.classList.toggle('cozie-sheet-fullscreen', button.classList.contains('cozie-dock-entry'));
     background = [...shell.children, ...document.querySelectorAll('.cozie-scenarios, .demo-trigger-root')]
       .filter(element => element !== layer && !element.inert);
@@ -65,19 +75,14 @@
     layer.inert = false;
     layer.classList.add('is-open');
     shell.classList.add('cozie-sheet-open');
-    close.focus({ preventScroll: true });
+    if (sheet.classList.contains('cozie-sheet-history-open')) frame.focus({ preventScroll: true });
+    else close.focus({ preventScroll: true });
     pendingSession = button.classList.contains('cozie-control-entry') && state.running ? (state.air2ActiveSessionId || null) : null;
     hasPendingSession = true;
     sendSession();
     if (button.dataset.pumpControlAlert) pendingAlert = window.PumpControlAlerts?.take(button.dataset.pumpControlAlert);
     sendAlert();
   }
-
-  layer.querySelector('.cozie-sheet-expand').addEventListener('click', function () {
-    const expanded = shell.classList.toggle('cozie-sheet-fullscreen');
-    this.setAttribute('aria-pressed', String(expanded));
-    this.setAttribute('aria-label', expanded ? 'Collapse conversation' : 'Expand conversation');
-  });
 
   function closeSheet() {
     if (!layer.classList.contains('is-open')) return;
@@ -115,19 +120,31 @@
     if (button.classList.contains('cozie-dock-entry') && event.detail && ignoreDockClick) return;
     openSheet(button);
   });
+  expand.addEventListener('click', () => {
+    const expanded = shell.classList.toggle('cozie-sheet-fullscreen');
+    expand.setAttribute('aria-pressed', String(expanded));
+    expand.setAttribute('aria-label', expanded ? 'Collapse conversation' : 'Expand conversation');
+  });
   close.addEventListener('click', closeSheet);
   scrim.addEventListener('click', closeSheet);
-  layer.querySelector('.cozie-sheet-focus-end').addEventListener('focus', () => close.focus());
+  layer.querySelector('.cozie-sheet-focus-end').addEventListener('focus', () => {
+    if (sheet.classList.contains('cozie-sheet-history-open')) frame.focus();
+    else (expand.hidden ? close : expand).focus();
+  });
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') closeSheet();
-    if (event.key === 'Tab' && event.shiftKey && document.activeElement === close) {
+    if (event.key === 'Tab' && event.shiftKey && document.activeElement === (expand.hidden ? close : expand)) {
       event.preventDefault();
       frame.contentWindow.focus();
       frame.contentWindow.postMessage('cozie-sheet-focus-last', '*');
     }
   });
   window.addEventListener('message', event => {
-    if (event.source === frame.contentWindow && event.data === 'cozie-sheet-close') closeSheet();
+    if (event.source !== frame.contentWindow) return;
+    if (event.data === 'cozie-sheet-close') closeSheet();
+    if (event.data?.type === 'cozie-sheet-history') {
+      sheet.classList.toggle('cozie-sheet-history-open', event.data.open === true);
+    }
   });
 
   grip.addEventListener('pointerdown', event => {

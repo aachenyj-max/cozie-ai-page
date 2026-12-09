@@ -96,8 +96,44 @@
 }
 .cozie-sheet-close:active { background: #fff; }
 .cozie-sheet-close img { width: 24px; height: 24px; }
+.cozie-rabbit-sheet :is(.cozie-sheet-expand, .cozie-sheet-close) {
+  position:absolute;
+  z-index:1;
+  top:26px;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:1px solid #ffffffb3;
+  border-radius:50%;
+  background:linear-gradient(#240f1b10, #ffffffbd);
+  box-shadow:inset 0 0 0 1px #240f1b0d, 0 8px 15px #00000005;
+  cursor:pointer;
+}
+.cozie-rabbit-sheet .cozie-sheet-close { right:18px; }
+.cozie-rabbit-sheet .cozie-sheet-expand { right:74px; }
+.cozie-sheet-expand[hidden] { display:none; }
+.cozie-sheet-expand img { width:48px; height:48px; margin:-3px; mix-blend-mode:multiply; pointer-events:none; }
+.cozie-sheet-expand:focus-visible { outline:2px solid #97002d; outline-offset:2px; }
+.cozie-sheet-fullscreen .cozie-rabbit-sheet :is(.cozie-sheet-expand, .cozie-sheet-close) {
+  top:calc(var(--cozie-status-space) + 3px);
+}
 .cozie-sheet-focus-end { position:absolute; width:1px; height:1px; overflow:hidden; }
 .cozie-sheet-frame { display: block; width: 100%; height: 100%; border: 0; }
+.cozie-sheet-history-open .cozie-sheet-grip {
+  /* Continue the History drawer edge and its soft shadow behind the status bar. */
+  --history-edge:77.11%;
+  background:linear-gradient(to right,
+    white calc(var(--history-edge) - 30px),
+    #fcfbfc calc(var(--history-edge) - 18px),
+    #f6f4f5 calc(var(--history-edge) - 8px),
+    #eeebed var(--history-edge),
+    transparent var(--history-edge));
+}
+.cozie-sheet-history-open :is(.cozie-sheet-close, .cozie-sheet-expand) {
+  visibility:hidden;
+}
 body:has(.cozie-sheet-open) :is(.demo-trigger-root, .cozie-scenarios) { visibility:hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cozie-sheet-layer, .cozie-sheet-layer :is(.cozie-sheet, .cozie-sheet-scrim) {
@@ -105,6 +141,3 @@ body:has(.cozie-sheet-open) :is(.demo-trigger-root, .cozie-scenarios) { visibili
   }
 }
 
-.cozie-sheet-expand {position:absolute;z-index:2;top:27px;right:72px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #fff;border-radius:50%;background:#ffffffb3;color:#240f1b;font-size:24px;cursor:pointer}
-.cozie-sheet-fullscreen .cozie-sheet-expand {top:calc(var(--cozie-status-space) + 3px)}
-.cozie-sheet-expand:focus-visible {outline:2px solid #97002d;outline-offset:2px}

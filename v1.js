@@ -54,7 +54,8 @@ v1Ui.textContent = `
   .v1-canvas[data-sheet] > :first-child { border:0; border-radius:0; }
   .v1-canvas[data-sheet="flow"] > :first-child { background-image:none !important; }
   .v1-canvas[data-sheet] :is([data-name="Shell/Status bar"], [data-name="Status bar - iPhone"], [data-name="Shell/Home indicator"], [data-name="Tab Bar - iPhone"], [data-name^="Shell/Tab bar"], .v1-night-tabs) { display:none; }
-  .v1-canvas[data-sheet] [data-name="Shell/Top bar"] { left:0; visibility:hidden; }
+  .v1-canvas[data-sheet] [data-name="Shell/Top bar"] { left:0; }
+  .v1-canvas[data-rabbit-toolbar] [data-name="Shell/Top bar"] { visibility:hidden; }
   .v1-canvas[data-sheet] [data-name="Shell/Top bar"] > [aria-label="New chat"] { left:auto; right:70px; }
   .v1-canvas[data-sheet="flow"] [data-name="Shell/Input bar"] { top:auto; bottom:22px; }
   .v1-canvas[data-sheet="flow"] .v1-quick-actions { top:auto; bottom:86px; }
@@ -2363,6 +2364,8 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   v1Canvas.toggleAttribute('data-fullscreen-chat', fullscreenChat);
   document.body.classList.toggle('v1-fullscreen-chat', fullscreenChat);
   if (!show) return;
+  if (v1InSheet) window.parent.postMessage({type:'cozie-sheet-history', open:key === 'sidebar'},
+    location.protocol === 'file:' ? '*' : location.origin);
   v1State.scene = key;
   v1Canvas.dataset.dark = String(key.startsWith('night'));
   v1Canvas.onkeydown = null;
@@ -2474,6 +2477,7 @@ if (v1InSheet) window.addEventListener('message', event => {
   const parentOrigin = location.protocol === 'file:' ? 'null' : location.origin;
   if (event.source !== window.parent || event.origin !== parentOrigin) return;
   if (event.data?.type === 'cozie-pump-session') {
+    v1Canvas.toggleAttribute('data-rabbit-toolbar', event.data.rabbitToolbar === true);
     const id = event.data.id;
     if (id === v1PumpSessionId) return;
     if (id !== null && (typeof id !== 'string' || !id)) return;
