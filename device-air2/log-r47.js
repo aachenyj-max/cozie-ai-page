@@ -172,6 +172,7 @@
       vessel.parentNode.querySelector('.v4-amount-number').innerHTML = amount.toFixed(1) + '<small>oz</small>';
       updated = true;
     }
+    if (updated) document.dispatchEvent(new Event('air2-amount-change'));
     closeVoice(updated ? '' : '未识别到奶量，请重试。');
   }
 
@@ -359,6 +360,7 @@
     var amount = clamp(drag.start - (event.clientY - drag.y) / 149 * cap());
     state[drag.side === "l" ? "milkL" : "milkR"] = amount;
     sync(drag.side, amount);
+    document.dispatchEvent(new Event("air2-amount-change"));
   }, true);
   document.addEventListener("pointerup", function (event) {
     if (drag && event.pointerId === drag.id) drag = null;

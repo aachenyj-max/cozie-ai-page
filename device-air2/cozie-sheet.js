@@ -8,6 +8,7 @@
     <div class="cozie-sheet-scrim" aria-hidden="true"></div>
     <section id="cozie-sheet" class="cozie-sheet" role="dialog" aria-modal="true" aria-label="Cozie AI">
       <div class="cozie-sheet-grip" aria-hidden="true"></div>
+      <button type="button" class="cozie-sheet-expand" aria-label="Expand conversation" aria-pressed="false">⛶</button>
       <button type="button" class="cozie-sheet-close" aria-label="Close Cozie AI"><img src="./assets/cozie-sheet-close.svg" alt=""></button>
       <iframe class="cozie-sheet-frame" title="Cozie AI conversation"></iframe>
       <span tabindex="0" class="cozie-sheet-focus-end"></span>
@@ -22,28 +23,66 @@
   const frameUrl = new URL(location.href);
   frameUrl.searchParams.set('cozie', 'sheet');
   frameUrl.hash = 'v1/intro';
-  frame.src = frameUrl.href;
+  const frameOrigin = frameUrl.protocol === 'file:' ? '*' : frameUrl.origin;
 
   let opener;
   let drag;
   let dockPress;
   let ignoreDockClick = false;
   let background = [];
+  let frameReady = false;
+  let pendingAlert;
+  let pendingSession;
+  let hasPendingSession = false;
+
+  function sendAlert() {
+    if (!frameReady || !pendingAlert || layer.inert) return;
+    frame.contentWindow.postMessage({type:'cozie-pump-alert', alert:pendingAlert}, frameOrigin);
+    pendingAlert = null;
+  }
+
+  frame.addEventListener('load', () => {
+    frameReady = true;
+    sendSession();
+    sendAlert();
+  });
+  frame.src = frameUrl.href;
+
+  function sendSession() {
+    if (!frameReady || !hasPendingSession || layer.inert) return;
+    frame.contentWindow.postMessage({type:'cozie-pump-session', id:pendingSession}, frameOrigin);
+    pendingSession = null;
+    hasPendingSession = false;
+  }
 
   function openSheet(button) {
     if (layer.classList.contains('is-open')) return;
     opener = button;
+    shell.classList.toggle('cozie-sheet-fullscreen', button.classList.contains('cozie-dock-entry'));
     background = [...shell.children, ...document.querySelectorAll('.cozie-scenarios, .demo-trigger-root')]
       .filter(element => element !== layer && !element.inert);
     for (const element of background) element.inert = true;
     layer.inert = false;
     layer.classList.add('is-open');
+    shell.classList.add('cozie-sheet-open');
     close.focus({ preventScroll: true });
+    pendingSession = button.classList.contains('cozie-control-entry') && state.running ? (state.air2ActiveSessionId || null) : null;
+    hasPendingSession = true;
+    sendSession();
+    if (button.dataset.pumpControlAlert) pendingAlert = window.PumpControlAlerts?.take(button.dataset.pumpControlAlert);
+    sendAlert();
   }
+
+  layer.querySelector('.cozie-sheet-expand').addEventListener('click', function () {
+    const expanded = shell.classList.toggle('cozie-sheet-fullscreen');
+    this.setAttribute('aria-pressed', String(expanded));
+    this.setAttribute('aria-label', expanded ? 'Collapse conversation' : 'Expand conversation');
+  });
 
   function closeSheet() {
     if (!layer.classList.contains('is-open')) return;
     layer.classList.remove('is-open');
+    shell.classList.remove('cozie-sheet-open');
     layer.inert = true;
     for (const element of background) element.inert = false;
     const target = opener.isConnected ? opener : demo.querySelector('[data-cozie-sheet]');

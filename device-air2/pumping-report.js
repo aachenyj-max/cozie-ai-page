@@ -11,7 +11,8 @@
   const sideLabel = k => k === 'l' ? 'Left' : 'Right';
   const amount = n => Number(n).toFixed(2);
   const clock = n => time(Math.floor(Math.max(0, n)));
-  const sparkle = '<img class="report-ai-sparkle" src="./assets/report-ai-sparkle.svg" alt="">';
+  const sparkle = '<img class="report-ai-sparkle" src="./assets/report-sparkle-figma.svg" alt="">';
+  const info = (label, description) => `<details class="report-heading-info"><summary aria-label="About ${label}"><img src="./assets/report-info-figma.svg" alt=""></summary><div role="note">${description}</div></details>`;
   const rhythmHoldMs = 2000;
   let trace, pending, report, overlay, edit = false, exporting = false;
   let rhythmHold;
@@ -145,7 +146,7 @@
         <circle cx="${x(e.peakAt)}" cy="${y(e.peak)}" r="3" fill="${colors[k]}" stroke="white"/>`).join('');
       return `<path d="${points}" fill="none" stroke="${colors[k]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${peaks}`;
     }).join('');
-    const axis=[0,.5,1].map(f=>`<text x="${x(end*f)}" y="${plotHeight-9}" text-anchor="${f===0?'start':f===1?'end':'middle'}">${clock(r.elapsed*f)}</text>`).join('');
+    const axis=[0,.25,.5,.75,1].map(f=>`<text x="${x(end*f)}" y="${plotHeight-9}" text-anchor="${f===0?'start':f===1?'end':'middle'}">${clock(r.elapsed*f)}</text>`).join('');
     const height=plotHeight;
     const markup=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" fill="#96838a" font-family="Arial,sans-serif" font-size="9" role="img" aria-label="${visibleSides.map(sideLabel).join(' and ')} milk flow in ounces per minute"><text x="${pad.l}" y="10">oz/min</text>${plot}${curves}${axis}</svg>`;
     return {markup,height,plotHeight};
@@ -192,7 +193,7 @@
       title="Hold for two seconds" aria-description="Hold the button for two seconds to save this session as a program."
       style="--hold-time:${rhythmHoldMs}ms" ${r.saved||!r.segments.length?'disabled':''}><span>${r.saved?'Saved':'Save as Customize'}</span></button>` : '';
     return `<section class="report-section">
-      <div class="report-section-title report-stages-title"><h2>Session stages</h2>${r.model==='M5 Smart'?sparkle:''}${programButton}</div>
+      <div class="report-section-title report-stages-title"><div class="report-heading-label">${sparkle}<h2>Session stages</h2></div>${programButton}${info("session stages", "The stages show the modes, levels and duration used during this session.")}</div>
       <div class="report-stages-track">${r.segments.map(s=>`<i class="${s.mode}" style="flex:${s.duration}"></i>`).join('')}</div>
       <div class="report-stage report-stage-head${r.model==='M5 Smart'?' report-stage-no-milk':''}"><span>Mode / method</span><span>Level</span><span>Duration</span>${r.model==='M5 Smart'?'':'<span>Milk · oz</span>'}</div>
       ${r.segments.map(s=>`<div class="report-stage${r.model==='M5 Smart'?' report-stage-no-milk':''}"><div><b><i class="${s.mode}"></i>${names[s.mode]}</b><small>${methods[s.method]} · ${clock(s.start)}</small></div>
@@ -306,18 +307,21 @@
     const r=report;
     const date=reportDate(r);
     const chart=r.model==='M5 Smart' ? null : svgChart(r);
-    overlay.innerHTML=`<div class="report-dim"></div><section class="air2-report" role="dialog" aria-modal="true" aria-label="Pumping report">
+    overlay.innerHTML=`<section class="air2-report" role="dialog" aria-modal="true" aria-label="Pumping report">
       <header class="report-header"><button type="button" data-report="done" aria-label="Close report"><img src="./assets/pdcp-report-close-glyph.svg" alt=""></button>
       <span>${date}</span><button type="button" data-report="export" aria-label="Export report image">↗</button></header>
       <div class="report-scroll">${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
-        ${summary(r)}
-        ${chart ? `<section class="report-section"><div class="report-section-title"><h2 class="report-pattern-heading">Pumping pattern${sparkle}</h2><span class="report-legend">${reportSides(r).map(k=>`<i class="report-dot ${k}"></i>${k.toUpperCase()}`).join(' ')}</span></div>
+        <section class="report-entry r47-log" aria-label="Log pumping amount"><h2>Log Pumping Amount</h2>
+          ${window.air2LogAmounts(state.milkL || 0, state.milkR || 0, false, singleSide(r))}
+          <button type="button" class="report-entry-duration" data-report="edit" aria-label="Edit session duration"><span>Duration</span><b>${clock(r.duration)} ›</b></button>
+        </section>
+        ${chart ? `<section class="report-section"><div class="report-section-title report-pattern-title"><div class="report-heading-label"><img class="report-heading-icon" src="./assets/report-pattern-figma.svg" alt=""><h2>Pumping pattern</h2></div>${info("pumping pattern", "The chart shows milk flow during this session.")}</div>
           <div class="report-pattern-card">
-            <div class="report-chart">${chart.markup}<div class="report-chart-line" hidden style="top:${chartPadding.t/chart.height*100}%;height:${(chart.plotHeight-chartPadding.b-chartPadding.t)/chart.height*100}%"></div><div class="report-chart-tip" role="status" hidden></div></div>
-            ${r.letdowns.length ? letdownDetails(r) : ''}
+            <div class="report-chart">${chart.markup}<span class="report-legend">${reportSides(r).map(k=>`<i class="report-dot ${k}"></i>${k.toUpperCase()}`).join(' ')}</span><div class="report-chart-line" hidden style="top:${chartPadding.t/chart.height*100}%;height:${(chart.plotHeight-chartPadding.b-chartPadding.t)/chart.height*100}%"></div><div class="report-chart-tip" role="status" hidden></div></div>
+            <details class="report-letdowns"><summary><span>Let-downs</span><span class="report-letdowns-action">Details <i class="report-letdown-chevron" aria-hidden="true"></i></span></summary><div class="report-letdowns-content">${letdownDetails(r)}</div></details>
           </div>
         </section>` : ''}${stages(r)}
-        <div class="report-actions"><button type="button" data-report="export">Save report image</button><button type="button" data-report="done" class="report-primary">Done</button></div>
+        <div class="report-actions"><button type="button" data-report="done" class="report-primary">Done</button></div>
       </div><div class="report-message" role="status"></div></section>`;
     overlay.querySelector('.report-scroll').scrollTop=previous;
     if (chart) bindChart();
@@ -385,22 +389,29 @@
 
   function done() {
     cancelRhythmHold();
-    const save=root.querySelector('.v4-overlay .v4-save[data-v4="save"]');
-    state.milkL=report.sides.l.volume; state.milkR=report.sides.r.volume;
+    const milk=readings(state);
+    for (const k of reportSides(report)) report.sides[k].volume=milk[k];
+    report.valid=total(report)>0 || report.duration>300;
     if (report.valid) {
       state.rrConclusionPhases=rhythmPhases();
       state.rrConclusionDuration=clock(report.duration);
+      state.hasLogged=true;
+      state.lastSessionL=milk.l; state.lastSessionR=milk.r;
+      state.lastSessionTotal=Math.round((milk.l+milk.r)*100)/100;
+      if (!Array.isArray(state.air2SessionHistory)) state.air2SessionHistory=[];
+      const id=state.air2ActiveSessionId || ('session-'+Date.now());
+      let record=state.air2SessionHistory.find(item=>item.id===id);
+      if (!record) { record={id,recordedAt:Date.now()}; state.air2SessionHistory.push(record); }
+      Object.assign(record,{left:milk.l,right:milk.r,total:state.lastSessionTotal,duration:report.duration,pumpedSides:report.pumpedSides});
+      state.air2ActiveSessionId=id;
     }
-    const {valid,duration,pumpedSides}=report;
-    report=trace=null; edit=false;
+    const destination=state.logOriginPage || 'home';
+    state.logOriginPage=null; state.modal=null; state.page=destination;
+    state.running=false; state.paused=false;
+    report=trace=pending=null; edit=false;
     overlay.remove(); overlay=null;
     for(const child of root.children) child.inert=false;
-    if (valid && save) {
-      save.click();
-      const record=state.air2SessionHistory?.find(item=>item.id===state.air2ActiveSessionId);
-      if (record) Object.assign(record,{duration,pumpedSides});
-    }
-    else {state.modal=null;state.page='home';v4View();}
+    v4View();
   }
 
   async function exportImage() {
@@ -503,7 +514,7 @@
       const data=new FormData(e.target);
       const duration=Number(data.get('minutes'))*60+Number(data.get('seconds'));
       if (!duration) return;
-      for(const k of reportSides(report))report.sides[k].volume=Number(data.get(k));
+      for(const k of reportSides(report)) { report.sides[k].volume=Number(data.get(k)); state[k==='l'?'milkL':'milkR']=report.sides[k].volume; }
       report.duration=duration;
       report.valid=total(report)>0 || duration>300;
       report.edited=duration!==report.elapsed || sides.some(k=>report.sides[k].volume!==report.original[k]);
@@ -527,8 +538,16 @@
         {duration:300,easing:'ease-out'}
       );
     }
-    overlay.querySelector('[data-report="done"]').focus({preventScroll:true});
+    overlay.querySelector('.report-header [data-report="done"]').focus({preventScroll:true});
   }
+  document.addEventListener('air2-amount-change', () => {
+    if (!report || !overlay) return;
+    const milk=readings(state);
+    for (const k of reportSides(report)) report.sides[k].volume=milk[k];
+    report.valid=total(report)>0 || report.duration>300;
+    const card=overlay.querySelector('.report-total-card');
+    if (card) card.outerHTML=summary(report);
+  });
   function pendingLog() {
     if (pending) return {date:reportDate(pending),duration:pending.duration,
       singleSide:singleSide(pending)};
@@ -561,19 +580,15 @@
   },true);
   new MutationObserver(()=>{
     if(state.running) sample(state);
-    if(state.modal==='log' && trace && !pending && !report && !state.logOriginPage) {
-      const session=snapshot();
-      const autoSettlement=state.air2AutoSubmitPending;
-      if (session.model !== 'M5 Smart' && (state.air2ShutdownAfterSave || autoSettlement || state.air2SessionSummaryKind==='minor-leak')) {
-        show(session);
-      } else {
-        if (session.model === 'M5 Smart') {
-          state.air2AutoSubmitPending=false;
-          state.air2AutoSubmitCancelled=true;
-        }
-        pending=session;
-        v4View();
+    if(state.modal==='log' && !pending && !report) {
+      if (!trace) {
+        start(state);
+        trace.pumpedSides=new Set(['l','r']);
+        trace.elapsed=state.logOriginPage ? 1200 : Math.max(0,Number(state.timer)||0);
+        if (state.logOriginPage) { trace.current=null; trace.supportsPrograms=false; }
       }
+      const session=snapshot();
+      show(session);
     }
     else if(report && overlay && !overlay.isConnected) attach();
   }).observe(root,{childList:true,subtree:true});

@@ -212,6 +212,7 @@
       id: Date.now() + Math.random(),
       text: phase === 'warning' ? 'Air leak detected' : 'Suction pressure normal'
     };
+    if (phase === 'warning') window.PumpControlAlerts?.triggerLeak(true);
     v4View();
   }
   function air2ShowLeakSequence() {
@@ -456,9 +457,12 @@
   for (const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type,endTrendDrag);
 
   document.addEventListener('click', event => {
-    const record = event.target.closest('[data-pump-record-date]');
+    const record = event.target.closest('[data-pump-record-date], [data-pump-record-latest]');
     if (record) {
-      window.Air2PumpingRecords.open(trendDays(), Number(record.dataset.pumpRecordDate), record);
+      const days = trendDays();
+      const latest = record.hasAttribute('data-pump-record-latest');
+      const date = latest ? days.at(-1).date.getTime() : Number(record.dataset.pumpRecordDate);
+      window.Air2PumpingRecords.open(days, date, record, { showFirstReading: latest });
       return;
     }
     const scroller = event.target.closest('[data-trend-drag]');
@@ -564,7 +568,7 @@
   function controlSignature() {
     /* flowKind changes are paint-only. Including them here rebuilt both flow
        labels and restarted their entrance animation during ordinary ticks. */
-    return [state.page, state.modal || '', state.mode, !!state.auto, state.selectedProgram || '', Number(state.rhythmIndex) || 0, !!state.running, !!state.paused, state.levelL, state.levelR, state.speed, state.m5Side, state.m5Synced, state.controlNotice ? state.controlNotice.id : ''].join('|');
+    return [state.page, state.modal || '', state.mode, !!state.auto, state.selectedProgram || '', Number(state.rhythmIndex) || 0, !!state.running, !!state.paused, state.levelL, state.levelR, state.speed, state.m5Side, state.m5Synced, state.controlNotice?.id, window.PumpControlAlerts?.current()?.id].join('|');
   }
   function updateRunningControl() {
     var host = document.querySelector('#demo .v4-control');
@@ -826,12 +830,4 @@
   };
   view = window.v4View;
   startCountdownIfNeeded();
-}());
-
-/* The in-place Fit Check must load after this legacy review layer, which also
-   defines an older standalone Start overlay. */
-(function () {
-  var script = document.createElement('script');
-  script.src = './fit-dock-r50.js?v=fit-dock-r51';
-  document.body.appendChild(script);
 }());

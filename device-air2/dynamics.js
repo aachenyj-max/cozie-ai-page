@@ -14,6 +14,7 @@ setInterval(function () {
   const modal = state.modal;
   air2PaintRun();
   // Keep the list mounted while pumping continues in the background.
-  if (page !== 'list' || state.page !== page || state.modal !== modal) v4View();
+  if (state.page !== page || state.modal !== modal ||
+      (page !== 'list' && (!state.running || state.paused || !h7RefreshDockClock()))) v4View();
 }, 1000);
 document.addEventListener('click',function(event){var start=event.target.closest('#demo [data-v4="start"]');if(!start)return;air2DemoRun={prompted:false,autoMoved:false,finishing:false};state.controlNotice=null;state.flowKind='none';state.milkL=0;state.milkR=0;state.timer=0;state.letdownPhase='baseline';},true);

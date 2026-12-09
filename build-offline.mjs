@@ -27,9 +27,9 @@ const resolveAsset = key => {
 };
 const inlineAssets = text => text.replace(assetPath, resolveAsset);
 const stripModule = text => text.replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
-const [index, device, rawStyles, fixtures, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar] = await Promise.all([
+const [index, device, rawStyles, fixtures, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar, tabs] = await Promise.all([
   read('cozie-view.template'),read('device-view.template'),read('styles.css'),read('fixtures.js'),read('app.js'),read('v1-frames.js'),read('v1-reference.js'),
-  read('v1.js'),read('assets/v1/source-serif-4-OFL.txt'),read('device-air2/cozie-status-bar.js'),
+  read('v1.js'),read('assets/v1/source-serif-4-OFL.txt'),read('device-air2/cozie-status-bar.js'),read('prototype-tabs.js'),
 ]);
 for (const key of rawFrames.match(assetPath) || []) resolveAsset(key);
 const app = rawApp
@@ -40,6 +40,29 @@ const v1 = rawV1.replace('return path;','return assetUrls[path] || path;')
   .replace('return html;','return html.replace(/assets\\/v1\\/[\\w.-]+\\.(?:svg|png|jpe?g|webp)/g, v1Asset);');
 const runtime = "(() => {\n'use strict';\nconst assetUrls = " + JSON.stringify(assets) + ';\n' +
   [statusBar,fixtures,app,rawFrames,reference,v1].map(stripModule).join('\n') + '\n})();';
+const deviceRoot = 'device-air2/';
+const deviceUrls = markup => [...markup.matchAll(/(?:href|src)="\.\/([^"?]+)[^"]*"/g)].map(match => match[1]);
+async function deviceCss(file) {
+  const css = await read(deviceRoot + file);
+  const includes = [...css.matchAll(/@import\s+url\(['"]?\.\/([^?'")]+)[^)]*\);/g)];
+  const imported = await Promise.all(includes.map(match => deviceCss(match[1])));
+  return css.replace(/url\(\s*(['"]?)(\.\/)?(?=assets\/)/g, '$&' + deviceRoot)
+    .replace(/@import\s+url\(['"]?\.\/([^?'")]+)[^)]*\);/g, () => imported.shift());
+}
+const deviceStyles = (await Promise.all(deviceUrls(device).filter(file => file.endsWith('.css')).map(deviceCss))).join('\n') +
+  '\n' + device.match(/<style>([\s\S]*?)<\/style>/)[1];
+const deviceScripts = (await Promise.all(deviceUrls(device)
+  .filter(file => file.endsWith('.js') && file !== 'cozie-status-bar.js')
+  .map(file => read(deviceRoot + file))))
+  .map(source => source
+    .replace(/(?<![\w/])\.\/assets\//g, './device-air2/assets/')
+    .replace(/\bdocument\.(body|head|documentElement|querySelectorAll|querySelector|getElementById|addEventListener|dispatchEvent)\b/g, 'air2Document.$1')
+    .replace(/\bwindow\.addEventListener\((['"])(click|change|keydown|keyup|pointerdown|pointerup|pointermove|pointercancel|lostpointercapture)\1/g, 'air2Document.addEventListener($1$2$1'));
+const deviceAdapter = await read('prototype-device.js');
+function script(markup) { return '<script>\n' + markup.replace(/<\/script/gi,'<\\/script') + '\n</script>'; }
+const deviceView = '<div id="prototype-device-view" inert><air2-document><air2-head hidden></air2-head><air2-body><div id="demo"></div></air2-body></air2-document></div>' +
+  script(deviceAdapter + '\ninstallAir2Styles(' + JSON.stringify(deviceStyles) + ');') +
+  deviceScripts.map(script).join('\n');
 const cozie = index.replace('  <script src="device-air2/cozie-status-bar.js"></script>\n','').replace(/\s*<script type="module" src="[^"]+"><\/script>/g,'')
   .replace('<link rel="stylesheet" href="styles.css">', () => '<style>\n'+inlineAssets(rawStyles)+'\n</style>')
   .replace('</body>', () => '<script>\n' + runtime.replace(/<\/script/gi,'<\\/script') + '\n</script>\n<!-- Source Serif 4 font license\n' + fontLicense + '\n-->\n</body>');
@@ -50,13 +73,21 @@ const html = `<!doctype html>
 <title>Cozie AI</title>
 <script>
 (() => {
-  const isDevice = location.hash === '#device';
-  window.addEventListener('hashchange', () => {
-    if ((location.hash === '#device') === isDevice) return;
-    if (isDevice) history.replaceState({ cozieViewSwitch: true }, '');
-    location.reload();
-  });
-  document.write(isDevice ? ${encodeView(device)} : ${encodeView(cozie)});
+  const mode = new URLSearchParams(location.search).get('cozie');
+  const view = ${encodeView(cozie)};
+  if (mode === 'sheet') {
+    document.write(view);
+    return;
+  }
+  if (mode === 'device-view') {
+    const url = new URL(location.href);
+    url.searchParams.delete('cozie');
+    url.hash = 'device';
+    history.replaceState(null, '', url);
+  }
+  document.documentElement.classList.toggle('prototype-show-device', location.hash === '#device');
+  document.documentElement.classList.add('prototype-tab-host');
+  document.write(view.replace('</body>', () => ${encodeView(deviceView + script(tabs))} + '</body>'));
 })();
 </script>
 <noscript>Enable JavaScript to open the Cozie AI prototype.</noscript>

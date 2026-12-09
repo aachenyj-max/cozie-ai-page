@@ -155,9 +155,9 @@
 #demo .v4-control.has-c36-notice:has(.r72-leak-notice)::before{display:none!important}
 
 /* Figma 60:5908 — transient air-leak / seal-recovered notification. */
-#demo .r72-leak-notice{position:absolute!important;z-index:12!important;top:63px!important;right:auto!important;left:50%!important;display:block!important;width:246px!important;height:66px!important;min-height:66px!important;padding:0!important;border:0!important;border-radius:24px!important;background:rgba(255,255,255,.68)!important;box-shadow:0 8px 18px rgba(36,15,27,.08)!important;text-align:left!important;transform-origin:50% 42%!important;backdrop-filter:blur(18px) saturate(1.08)!important;-webkit-backdrop-filter:blur(18px) saturate(1.08)!important;overflow:hidden!important;pointer-events:none!important;animation:r72-leak-enter .42s cubic-bezier(.2,.9,.26,1.18) both!important}
+#demo .r72-leak-notice{position:absolute!important;z-index:12!important;top:113px!important;right:auto!important;left:50%!important;display:block!important;width:246px!important;height:66px!important;min-height:66px!important;padding:0!important;border:0!important;border-radius:24px!important;background:rgba(255,255,255,.68)!important;box-shadow:0 8px 18px rgba(36,15,27,.08)!important;text-align:left!important;transform-origin:50% 42%!important;backdrop-filter:blur(18px) saturate(1.08)!important;-webkit-backdrop-filter:blur(18px) saturate(1.08)!important;overflow:hidden!important;pointer-events:none!important;animation:r72-leak-enter .42s cubic-bezier(.2,.9,.26,1.18) both!important}
 #demo .r72-leak-notice.r72-closing{animation:r72-leak-exit .34s cubic-bezier(.55,0,.8,.35) both!important}
-#demo .v4-control.has-c36-notice:has(.r72-leak-notice) .v4-top>h1{visibility:hidden!important;opacity:0!important}
+#demo .v4-control:has(.pump-control-header-alert) .r72-leak-notice{visibility:hidden}
 #demo .r72-leak-stage{position:absolute;inset:0;display:flex;box-sizing:border-box;flex-direction:column;gap:2px;padding:13px;color:#240f1b}
 #demo .r72-leak-line{position:relative;display:flex;width:220px;height:18px;align-items:center;gap:10px;padding-right:30px;box-sizing:border-box;white-space:nowrap}
 #demo .r72-leak-line b{display:block;overflow:hidden;max-width:145px;font:500 12px/18px Arial,sans-serif;letter-spacing:.12px;text-overflow:ellipsis;white-space:nowrap}

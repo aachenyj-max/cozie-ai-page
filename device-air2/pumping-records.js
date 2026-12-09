@@ -85,7 +85,7 @@ window.Air2PumpingRecords = (() => {
     </div>`;
   }
 
-  function bindChart() {
+  function bindChart(showFirstReading) {
     const plot=screen.querySelector('.pump-record-chart');
     const viewport=plot.querySelector('.pump-record-chart-window');
     const svg=viewport.firstElementChild;
@@ -126,6 +126,15 @@ window.Air2PumpingRecords = (() => {
       marker.hidden=false;
     }
 
+    if (showFirstReading && points.length) {
+      const firstReading = points[0];
+      const x = firstReading.cx.baseVal.value * svg.clientWidth / svg.viewBox.baseVal.width;
+      viewport.scrollLeft = Math.max(0, x - viewport.clientWidth / 4);
+      const bounds = viewport.getBoundingClientRect();
+      selectNearest(bounds.left + (x - viewport.scrollLeft) * bounds.width / viewport.clientWidth);
+    }
+    let previousScroll = viewport.scrollLeft;
+
     plot.addEventListener('pointerenter',event=>{
       if (event.pointerType!=='mouse') return;
       hover=true;
@@ -160,6 +169,9 @@ window.Air2PumpingRecords = (() => {
       if (!hover) readout.hidden=true;
     });
     viewport.addEventListener('scroll',()=>{
+      const scroll = viewport.scrollLeft;
+      if (scroll === previousScroll) return;
+      previousScroll = scroll;
       marker.hidden=true;
       if (hover || drag?.moving) showReadout();
     });
@@ -178,7 +190,7 @@ window.Air2PumpingRecords = (() => {
     });
   }
 
-  function render() {
+  function render(showFirstReading = false) {
     const visible=rangeDays();
     const rows=visible.flatMap(recordsFor).sort((a,b)=>b.recordedAt-a.recordedAt);
     const total=sum(rows);
@@ -202,7 +214,7 @@ window.Air2PumpingRecords = (() => {
             <p><span>${sideAmounts(row)}</span><b>Total ${ounces(row.total)} oz</b></p></article>`).join('') || '<p>No pumping records</p>'}
         </section>
       </div><div class="pump-record-home" aria-hidden="true"></div>`;
-    bindChart();
+    bindChart(showFirstReading);
   }
 
   function close() {
@@ -212,7 +224,7 @@ window.Air2PumpingRecords = (() => {
     if (opener.isConnected) opener.focus({preventScroll:true});
   }
 
-  function open(source, stamp, trigger) {
+  function open(source, stamp, trigger, { showFirstReading = false } = {}) {
     if (screen) return;
     days=source;
     selected=days.findIndex(day=>day.date.toDateString()===new Date(stamp).toDateString());
@@ -239,7 +251,7 @@ window.Air2PumpingRecords = (() => {
     });
     screen.addEventListener('keydown',event=>{if(event.key==='Escape') close();});
     shell.append(screen);
-    render();
+    render(showFirstReading);
     screen.querySelector('[data-record-back]').focus({preventScroll:true});
   }
 

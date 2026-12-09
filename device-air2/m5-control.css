@@ -2,28 +2,6 @@
 #demo .m5-control:not(.has-c36-notice) {
   background:#f9f7f5 url('./assets/pump-models/m5-control/background.svg') no-repeat center -565px / 850px 880px!important;
 }
-#demo .m5-control > .m5-control-top {
-  position:absolute;
-  top:62px!important;
-  left:16px!important;
-  right:16px!important;
-  height:44px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-}
-#demo .m5-control-top h1 { position:static; margin:0; transform:none; font-size:16px; font-weight:500; }
-.m5-control-top button {
-  display:grid;
-  place-items:center;
-  width:44px;
-  height:44px;
-  padding:0;
-  border:0;
-  border-radius:50%;
-  background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,.88));
-  box-shadow:0 0 0 .5px rgba(36,15,27,.14),0 6px 15px rgba(36,15,27,.04);
-}
 .m5-hardware {
   position:absolute;
   inset:124px 0 auto;

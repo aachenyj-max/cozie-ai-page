@@ -1,19 +1,4 @@
 (function () {
-  if (!document.querySelector('link[data-auto-switch-decoupled]')) {
-    var styles = document.createElement('link');
-    styles.rel = 'stylesheet';
-    styles.href = './auto-switch-decoupled.css?v=deep-expression-rim-1';
-    styles.setAttribute('data-auto-switch-decoupled', '');
-    document.head.appendChild(styles);
-  }
-  if (!document.querySelector('link[data-vessel-outline-fix]')) {
-    var vesselStyles = document.createElement('link');
-    vesselStyles.rel = 'stylesheet';
-    vesselStyles.href = './vessel-outline-fix.css?v=1';
-    vesselStyles.setAttribute('data-vessel-outline-fix', '');
-    document.head.appendChild(vesselStyles);
-  }
-
   function syncSystemBarColor() {
     var theme = document.querySelector('meta[name="theme-color"]');
     if (!theme) return;

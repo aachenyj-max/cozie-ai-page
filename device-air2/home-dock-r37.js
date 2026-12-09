@@ -1,21 +1,9 @@
-/* Keep the home dock in step with the controller, including quick starts. */
-(function () {
-  let frame;
-  function paint() {
-    const mode = document.querySelector('#demo .h7-home-dock .h7-dock-mode');
-    if (!mode) return;
-    const markup = h7DockMode();
-    if (mode.renderedDockMode === markup) return;
-    mode.renderedDockMode = markup;
-    mode.innerHTML = markup;
-  }
-  new MutationObserver(() => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = null;
-      paint();
-    });
-  }).observe(document.getElementById('demo'), {childList:true, subtree:true});
-  document.addEventListener('DOMContentLoaded', paint);
-  paint();
-}());
+/* Timer ticks must leave the pause/resume button mounted during a gesture. */
+function h7RefreshDockClock() {
+  if (state.page !== 'home' || state.modal) return false;
+  const clock = document.querySelector('#demo .h7-home-dock .r37-dock-label em');
+  if (!clock) return false;
+  const elapsed = h7DockTime();
+  if (clock.textContent !== elapsed) clock.textContent = elapsed;
+  return true;
+}

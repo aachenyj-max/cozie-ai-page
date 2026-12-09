@@ -61,7 +61,6 @@
   ];
   var savedInsights = new Map();
   var reviewedInsights = new Set();
-  var previousProgramTab = 'momcozy';
   var returnFromList = 'control';
   var featuredParts = [['stim',2],['expr',8],['stim',2],['expr',8]];
   state.rrSessionLogs = state.rrSessionLogs || [
@@ -223,10 +222,9 @@
   function programList() {
     var record = state.rrListTab === 'log';
     var programs = record ? logPrograms() : (state.rrListTab === 'created' ? createdPrograms() : officialPrograms());
-    var nav = record ? '<button class="rr-sheet-nav v4-circle" type="button" data-rr="back-program-tab" aria-label="Back">' + icon('control-back.svg') + '</button>' :
-      '<button class="rr-sheet-nav v4-circle" type="button" data-rr="close-list" aria-label="Close List"><img src="./assets/cozie-sheet-close.svg" alt=""></button>';
+    var nav = '<button class="rr-sheet-nav v4-circle" type="button" data-rr="close-list" aria-label="Close List"><img src="./assets/cozie-sheet-close.svg" alt=""></button>';
     return '<section class="v4 v4-list r2-list rr-list"><header class="rr-sheet-heading">' + nav + '<h1 id="rr-list-title">List</h1></header>' +
-      '<main class="rr-list-content" data-tab="' + state.rrListTab + '">' + (record ? '' : v4ListModeCards(true)) +
+      '<main class="rr-list-content">' + v4ListModeCards(true) +
       '<header class="rr-program-head"><span>Programs</span>' + (record ? '' : '<button type="button" data-rr="create">' + icon('list-create.svg') + ' Create</button>') +
       '</header>' + tabs() + '<section class="rr-program-list rr-program-list-' + state.rrListTab + '">' + programs + '</section></main>' +
       (state.rrPendingProgram ? confirmProgram() : '') + '</section>';
@@ -506,7 +504,6 @@
       state.page = returnFromList;
       state.modal = null;
     }
-    if (name === 'back-program-tab') state.rrListTab = previousProgramTab;
     if (name === 'toggle-auto') {
       if (state.running) {
         advanceDemoClock();
@@ -518,7 +515,6 @@
       if (state.controlNotice?.kind === 'auto' || state.controlNotice?.kind === 'suggestion') state.controlNotice = null;
     }
     if (name === 'tab') {
-      if (action.dataset.tab === 'log' && state.rrListTab !== 'log') previousProgramTab = state.rrListTab;
       state.rrListTab = action.dataset.tab;
       state.rrPanel = null;
       state.rrExpandedCreated = null;
@@ -616,7 +612,6 @@
     }
     if (name === 'open-log-tab') {
       returnFromList = 'home';
-      previousProgramTab = 'momcozy';
       state.modal = null;
       state.page = 'list';
       state.rrPanel = null;
@@ -674,6 +669,7 @@
         window.Air2Report?.sample(state, true);
         window.Air2Report?.endLetdown(state, 'phase');
       } else {
+        window.PumpControlAlerts?.reset();
         state.timer = 0;
         state.milkL = state.milkR = 0;
         state.stoppedSides = {l:false, r:false};
@@ -764,6 +760,7 @@
       state.modal = null;
     }
     repaint();
+    if (name === 'open-log-tab') host.querySelector('.rr-program-nav')?.scrollIntoView({block:'start'});
     if (name === 'toggle-auto') host.querySelector('[data-rr="toggle-auto"]')?.focus({preventScroll:true});
     if (name === 'tab') host.querySelector('[data-tab="' + state.rrListTab + '"][role="tab"]')?.focus({preventScroll:true});
     if (name === 'start-program' || name === 'start-recorded') host.querySelector('[data-rr="confirm-program"]')?.focus();

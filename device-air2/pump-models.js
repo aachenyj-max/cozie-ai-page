@@ -2,10 +2,11 @@
 window.Air2PumpModels = (function () {
   const asset = name => './assets/pump-models/' + name;
   const catalog = {
-    'air-2': {name: 'Air 2', autoSwitch: true, programs: true, battery: {left: 80, right: 75}, levels: [state.levelL, state.levelR]},
-    'm5-smart': {name: 'M5 Smart', image: asset('m5-smart.png'), battery: {left: 100, right: 100}, levels: [5, 6]},
+    'air-2': {name: 'Air 2', demoUsualLevel: 6, autoSwitch: true, programs: true, battery: {left: 80, right: 75}, levels: [state.levelL, state.levelR]},
+    'm5-smart': {name: 'M5 Smart', demoUsualLevel: 3, image: asset('m5-smart.png'), battery: {left: 100, right: 100}, levels: [5, 6]},
     'v3-pro': {
-      name: 'V3 Pro', image: asset('v3-pro.png'), singleBattery: true, modes: ['stimulation', 'expression'],
+      name: 'V3 Pro', demoUsualLevel: 4, image: asset('v3-pro.png'), dockImage: asset('v3-pro-dock-white.png'), controlImage: asset('v3-pro-control.png'),
+      singleBattery: true, modes: ['stimulation', 'expression'], demoClockRate: 2,
       programs: true, battery: {left: 80, right: 80}, levels: [1, 1], mode: 'expression', speed: 3
     }
   };

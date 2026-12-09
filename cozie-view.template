@@ -15,7 +15,6 @@
     <div id="app-content"></div>
   </main>
   <div id="cozie-v1" hidden></div>
-  <a class="scenario-link" href="#v1/index">Prototype scenarios</a>
   <noscript>Enable JavaScript to open the Cozie AI prototype.</noscript>
 </body>
 </html>

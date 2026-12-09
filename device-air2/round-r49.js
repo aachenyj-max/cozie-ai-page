@@ -39,20 +39,3 @@
   repaintFrozenReview();
   if (typeof window.v4View === "function" && !getState().reviewFrozen) window.v4View();
 }());
-/* Load the consolidated 2026-08-13 review corrections after every legacy
-   renderer has registered, so this layer remains the final authority. */
-(function(){
-  var script=document.createElement('script');
-  script.src='./review-notes-813.js?v=pumping-records';
-  script.onload=function(){
-    var decouple=document.createElement('script');
-    decouple.src='./auto-switch-decoupled.js?v=deep-expression-rim-1';
-    decouple.onload=function(){
-      var recording=document.createElement('script');
-      recording.src='./rhythm-recording-demo.js?v=list-sheet';
-      document.body.appendChild(recording);
-    };
-    document.body.appendChild(decouple);
-  };
-  document.body.appendChild(script);
-}());

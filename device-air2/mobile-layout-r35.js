@@ -25,7 +25,7 @@
       return;
     }
 
-    var scale = Math.max(.1, Math.min(window.innerWidth / designWidth, window.innerHeight / designHeight));
+    var scale = Math.max(.1, Math.min(1, window.innerWidth / designWidth, window.innerHeight / designHeight));
     shell.style.setProperty('--air2-scale', String(scale));
     shell.style.setProperty('--air2-shell-width', (designWidth * scale) + 'px');
     shell.style.setProperty('--air2-shell-height', (designHeight * scale) + 'px');

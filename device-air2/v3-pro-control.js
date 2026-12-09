@@ -12,14 +12,8 @@ function v3ProControl(model, notice) {
     `<button type="button" data-v4="speed" data-speed="${speed}" aria-pressed="${state.speed === speed}">${speed}</button>`
   ).join('');
   return `<section class="v4 v4-control v3-pro-control${state.controlNotice ? ' has-c36-notice' : ''}">
-    <header class="v4-top">
-      ${v4Back('home')}<h1>Pump Control</h1>
-      <div class="v3-pro-header-actions">
-        ${v4CozieEntry({glass:true})}
-        <button type="button" aria-label="Settings">${r2IconStack('r2-settings',['control-setting-a.svg','control-setting-b.svg'])}</button>
-      </div>
-    </header>
-    <img class="v3-pro-console" src="${model.image}" alt="V3 Pro pump">
+    ${pumpControlHeader()}
+    <img class="v3-pro-console" src="${model.controlImage}" alt="V3 Pro pump">
     ${notice}
     <main class="v3-pro-controls v4-controls">
       <section class="v3-pro-mode-card">

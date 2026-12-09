@@ -1279,7 +1279,11 @@ function route() {
   if (demo) scenario(hash.slice(6));
   render({ top: true });
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', event => {
+  if (location.hash === '#device') return;
+  if (new URL(event.oldURL).hash === '#device' && location.hash.startsWith('#v1/')) return;
+  route();
+});
 window.addEventListener('storage', event => {
   if (event.key !== storeKey || state.demo) return;
   const previous = data.records;

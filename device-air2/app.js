@@ -188,7 +188,8 @@ function advanceDemoClock() {
     const showingNotice = state.page === 'control' && !!state.controlNotice;
     const fast = state.auto && !state.selectedProgram && !showingNotice;
     const m5Manual = window.M5Control?.active() && !state.selectedProgram;
-    demoClockRemainder += (now - demoClockAt) * (fast ? 16 : m5Manual ? 2 : 1) / 1000;
+    const deviceRate = window.Air2PumpModels?.current().demoClockRate ?? (m5Manual ? 2 : 1);
+    demoClockRemainder += (now - demoClockAt) * (fast ? 16 : deviceRate) / 1000;
   }
   demoClockAt = now;
   demoClockWasRunning = running;
@@ -200,6 +201,7 @@ function advanceDemoClock() {
 }
 setInterval(() => {
   const advanced = advanceDemoClock();
-  if (advanced && state.page !== 'list') view();
+  const alertChanged = window.PumpControlAlerts?.sync();
+  if ((advanced || alertChanged) && state.page !== 'list' && !h7RefreshDockClock()) view();
 }, 100);
 view();

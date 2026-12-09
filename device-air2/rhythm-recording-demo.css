@@ -284,13 +284,13 @@ body:has(#demo .rr-list-layer) .cozie-status-bar > i { filter:brightness(0) inve
 
 #demo .rr-program-head {
   display:flex;
+  min-height:30px;
   align-items:center;
   justify-content:space-between;
   margin:20px 8px 10px;
   color:#867b83;
   font:400 14px/20px var(--font);
 }
-#demo .rr-list-content[data-tab="log"] > .rr-program-head { margin-top:8px; margin-bottom:14px; }
 #demo .rr-program-head button {
   display:flex;
   align-items:center;

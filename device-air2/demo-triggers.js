@@ -98,7 +98,7 @@
   }
   function isActive(s){ return !!(s && s.running && !s.modal); }
   function ignored(s,id){ s.lastIgnoredTrigger=id+' requires active pumping'; sync(); return false; }
-  function beginSession(s){ s.page='control'; s.modal=null; s.running=true; s.paused=false; s.timer=0; s.milkL=0; s.milkR=0; if(s.auto||s.selectedProgram) s.mode='stimulation'; s.letdownPhase='baseline'; s.deepExpressionStartedAt=null; s.endingPending=false; s.stoppedSides={l:false,r:false};  s.flowRate=BASE_FLOW; s.flowKind='low'; s.air2LastPhysicsAt=Date.now(); s.air2SessionEnded=false; s.controlNotice=null; window.Air2Report?.start(s); if(window.air2DemoRun) window.air2DemoRun={prompted:false,autoMoved:false,finishing:false,lastMilkTick:0}; }
+  function beginSession(s){ window.PumpControlAlerts?.reset(); s.page='control'; s.modal=null; s.running=true; s.paused=false; s.timer=0; s.milkL=0; s.milkR=0; if(s.auto||s.selectedProgram) s.mode='stimulation'; s.letdownPhase='baseline'; s.deepExpressionStartedAt=null; s.endingPending=false; s.stoppedSides={l:false,r:false};  s.flowRate=BASE_FLOW; s.flowKind='low'; s.air2LastPhysicsAt=Date.now(); s.air2SessionEnded=false; s.controlNotice=null; window.Air2Report?.start(s); if(window.air2DemoRun) window.air2DemoRun={prompted:false,autoMoved:false,finishing:false,lastMilkTick:0}; }
   function nextPhase(s) {
     var plan=air2RhythmPlan(s);
     if (plan.index >= plan.sequence.length - 1) return;
@@ -235,7 +235,12 @@
   function trigger(id){ var s=st(); if(!s) return false; s.lastIgnoredTrigger=''; if((id==='letdown-start'||id==='letdown-end')&&!detectsLetdown(s))return false; if(id==='fit-ok') return fitOk(); if(id==='low-battery'&&!isActive(s)){window.Air2PumpModels.setBattery(12, 10);notify(s,'low-battery','Low battery. Please charge.',false);paint();return true;} if(id==='critical-battery')return criticalBattery(); if(!isActive(s)||s.endingPending) return ignored(s,id); if((id==='letdown-start'||id==='letdown-end'||id==='full-left'||id==='full-right')&&s.paused) return ignored(s,id); if(id==='letdown-start'){ if(!startLetdown(s))return false; paint(); return true; } if(id==='letdown-end'){
       if(!finishLetdown(s))return false;
       paint();return true;
-    } if(id==='angle-error'||id==='air-leak'){ s.paused=true; s.severeLeak=true; s.leakSide='r'; s.leakAdjusting=true; s.flowRate=0; s.flowKind='paused'; s.controlNotice={kind:'leak',phase:'warning',text:'Check wearing angle',id:Date.now()}; paint(); return true; } if(id==='full-left'||id==='full-right'){
+    } if(id==='angle-error'||id==='air-leak'){
+      if(window.Air2PumpModels.current().name==='V3 Pro'){
+        if(!window.PumpControlAlerts?.triggerLeak()) return false;
+        paint(); return true;
+      }
+      s.paused=true; s.severeLeak=true; s.leakSide='r'; s.leakAdjusting=true; s.flowRate=0; s.flowKind='paused'; s.controlNotice={kind:'leak',phase:'warning',text:'Check wearing angle',id:Date.now()}; window.PumpControlAlerts?.triggerLeak(true); paint(); return true; } if(id==='full-left'||id==='full-right'){
       if(!stopFullBowl(s,id==='full-left'?'l':'r',true))return false;
       paint();return true;
     } if(id==='low-battery'){ window.Air2PumpModels.setBattery(12, 10); notify(s,'low-battery','Low battery. Charge after this session.',false); paint(); return true; } if(id==='critical-battery') return criticalBattery(); if(id==='minor-leak'){ s.microLeakDuringSession=true; return true; } return false; }
