@@ -125,6 +125,8 @@
   display:grid;
   grid-template-rows:auto 1fr;
   grid-template-columns:minmax(0,1fr);
+  height:auto;
+  min-height:303px;
 }
 /* Both panels size the same grid row so switching also preserves the scroll range. */
 #demo .h7-lactation-panel {
@@ -138,12 +140,7 @@
   visibility:hidden;
 }
 #demo .h7-home .v4-lactation:has(.h7-plan-panel:not([hidden])) {
-  height:auto;
-  padding-bottom:16px;
   background:linear-gradient(#fbeaee, #faf0f3 50%, #f9f3f5);
-}
-#demo .v4-lactation:has(.h7-plan-panel:not([hidden])) > .v4-card-title {
-  margin:-10px -4px 0;
 }
 #demo .h7-plan-panel {margin-inline:-4px}
 #demo .h7-lactation-tabs [data-lactation-tab="record"][aria-selected="false"] img {

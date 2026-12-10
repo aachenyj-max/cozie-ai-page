@@ -833,6 +833,7 @@ function v1ConversationButton(label, onClick, className) {
 const v1PumpPainPrompt = 'What should I do if using a breast pump hurts?';
 const v1PumpPainIntro = 'Pumping should not hurt. If you feel pain, let’s work together to find the cause and help you feel more comfortable：';
 const v1PumpPainAdvice = 'Based on the information you provided, the pain may be caused by an unsuitable speed setting. Try adjusting the speed to find a level that feels comfortable for you：';
+const v1PumpPainPlaybackPace = 1.5;
 let v1PumpPainPlayback = 0;
 let v1PumpPainAutoSend;
 
@@ -858,14 +859,14 @@ async function v1PlayPumpPain(flow, index, playback) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   for (const [selector, pause] of stages) {
     while (isPlaying() && v1Response?.index === index) await wait(100);
-    await wait(pause);
+    await wait(pause * v1PumpPainPlaybackPace);
     if (!isPlaying()) return;
     const control = v1Canvas.querySelector(`${turn} ${selector}`);
     if (!control || control.disabled) return;
     const target = control.closest('label') || control;
     target.scrollIntoView({block:'nearest'});
     target.classList.add('v1-pump-pain-playback-target');
-    await wait(300);
+    await wait(300 * v1PumpPainPlaybackPace);
     target.classList.remove('v1-pump-pain-playback-target');
     if (!isPlaying() || !control.isConnected) return;
     control.click();
@@ -1221,7 +1222,7 @@ function v1Draft(text) {
   const fallback = 'I can help with care records, connected devices, checkup reports, or planning a daily routine. What would you like to focus on?';
   return generate(() => v1AddConversationTurn(value,{ reply:fallback }),fallback);
 }
-function v1TypeSample(input, sample, {update, active, done}) {
+function v1TypeSample(input, sample, {update, active, done, characterDelay = 32}) {
   let startedAt;
   let frame;
   const finish = () => {
@@ -1239,7 +1240,7 @@ function v1TypeSample(input, sample, {update, active, done}) {
   const type = now => {
     if (!input.isConnected || !active()) return;
     startedAt ??= now + 180;
-    const length = Math.min(sample.length, Math.max(0, 1 + Math.floor((now - startedAt) / 32)));
+    const length = Math.min(sample.length, Math.max(0, 1 + Math.floor((now - startedAt) / characterDelay)));
     if (length === sample.length) return finish();
     if (length !== input.value.length) {
       input.value = sample.slice(0,length);
@@ -3025,13 +3026,14 @@ if (v1InSheet) window.addEventListener('message', event => {
     const input = v1Canvas.querySelector('.v1-composer-entry');
     const active = () => playback === v1PumpPainPlayback && v1PumpPainContext?.id === event.data.id;
     v1TypeSample(input,v1PumpPainPrompt,{
+      characterDelay:48,
       update:() => input.dispatchEvent(new Event('input')),
       active,
       done:() => setTimeout(() => {
         if (!input.isConnected || !active()) return;
         v1PumpPainAutoSend = {draft, playback};
         v1Canvas.querySelector('.v1-send').click();
-      },260),
+      },260 * v1PumpPainPlaybackPace),
     });
     return;
   }
