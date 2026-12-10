@@ -19,7 +19,7 @@ function v4PumpSettings() {
     <span>${label}${key === 'adaptive' ? '<small class="pump-settings-auto">Auto</small>' : ''}</span>
     <span class="pump-settings-switch" aria-hidden="true"></span>
   </button>`;
-  const photo = model.singleBattery ? asset('v3-pro.png') : model.image || d4Asset('device-icon.svg');
+  const photo = model.singleBattery ? asset('v3-pro.png') : model.image;
   return `<section class="v4 pump-settings-page" aria-labelledby="pump-settings-title">
     <header class="pump-settings-header">
       <button type="button" data-close-pump-settings aria-label="Back to Pump Control">${icon('back.svg')}</button>
@@ -29,7 +29,7 @@ function v4PumpSettings() {
       <section class="pump-settings-card pump-settings-device" aria-label="Current device">
         <div class="pump-settings-row">
           <span class="pump-settings-model">
-            <span class="pump-settings-photo${model.singleBattery ? ' v3-photo' : ''}"><img src="${photo}" alt=""></span>
+            ${photo ? `<span class="pump-settings-photo${model.singleBattery ? ' v3-photo' : ''}"><img src="${photo}" alt=""></span>` : `<span class="pump-settings-device-badge">${d4DeviceIcon()}</span>`}
             <span><strong>${model.name}</strong><span class="pump-settings-charges">${battery(model.battery.left)}${model.singleBattery ? '' : battery(model.battery.right)}</span></span>
           </span>
           ${icon('chevron.svg')}

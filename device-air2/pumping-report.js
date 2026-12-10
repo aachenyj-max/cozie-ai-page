@@ -15,7 +15,7 @@
   const info = (label, description) => `<details class="report-heading-info"><summary aria-label="About ${label}"><img src="./assets/report-info-figma.svg" alt=""></summary><div role="note">${description}</div></details>`;
   const rhythmHoldMs = 2000;
   let trace, pending, report, overlay, exporting = false;
-  let rhythmHold, settingsNoteObserver, settingsNoteResize;
+  let rhythmHold, stopSettingsNoteSweep;
 
   function readings(s) {
     return {l:Math.max(0, Number(s.milkL)||0), r:Math.max(0, Number(s.milkR)||0)};
@@ -170,7 +170,7 @@
     const columns=r.measuresMilkFlow?'':' report-stage-no-milk';
     return `<section class="report-section report-stages">
       <div class="report-section-title report-stages-title"><div class="report-heading-label">${sparkle}<h2>Session stages</h2></div>${info("session stages", "The stages show the modes, levels and duration used during this session.")}</div>
-      <p class="report-settings-note">We’ve saved the suction and speed settings you settled on for next time. Cozie AI keeps learning what you like.</p>
+      <p class="report-settings-note cozie-text-sweep">We’ve saved the suction and speed settings you settled on for next time. Cozie AI keeps learning what you like.</p>
       <div class="report-stages-track">${r.segments.map(s=>`<i class="${s.mode}" style="flex:${s.duration}"></i>`).join('')}</div>
       <div class="report-stage report-stage-head${columns}"><span>Mode / method</span><span>Level</span><span>Duration</span>${r.measuresMilkFlow?'<span>Milk · oz</span>':''}</div>
       ${r.segments.map(s=>`<div class="report-stage${columns}"><div><b><i class="${s.mode}"></i>${names[s.mode]}</b><small>${methods[s.method]} · ${clock(s.start)}</small></div>
@@ -276,10 +276,8 @@
 
   function done() {
     cancelRhythmHold();
-    settingsNoteObserver?.disconnect();
-    settingsNoteObserver=null;
-    settingsNoteResize?.disconnect();
-    settingsNoteResize=null;
+    stopSettingsNoteSweep?.();
+    stopSettingsNoteSweep=null;
     const milk=readings(state);
     for (const k of reportSides(report)) report.sides[k].volume=milk[k];
     if (total(report)>0 || report.duration>300) {
@@ -414,17 +412,7 @@
     });
     render();attach();
     const note=overlay.querySelector('.report-settings-note');
-    settingsNoteResize=new ResizeObserver(([entry])=>{
-      const lineHeight=parseFloat(getComputedStyle(note).lineHeight);
-      const lines=Math.max(1,Math.round(entry.contentRect.height/lineHeight));
-      note.style.setProperty('--note-lines',lines);
-    });
-    settingsNoteResize.observe(note);
-    settingsNoteObserver=new IntersectionObserver(entries=>{
-      const entry=entries[entries.length-1];
-      note.classList.toggle('is-visible',entry.intersectionRatio >= 0.5);
-    }, {root:overlay.querySelector('.report-scroll'),threshold:0.5});
-    settingsNoteObserver.observe(note);
+    stopSettingsNoteSweep=observeCozieTextSweep(note,overlay.querySelector('.report-scroll'));
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       overlay.querySelector('.air2-report').animate(
         [{transform:'translateY(100%)'},{transform:'translateY(0)'}],

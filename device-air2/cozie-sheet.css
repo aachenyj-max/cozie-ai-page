@@ -148,6 +148,7 @@
 :is(.cozie-sheet-history-open, .cozie-sheet-skills-open) :is(.cozie-sheet-close, .cozie-sheet-expand) {
   visibility:hidden;
 }
+.cozie-sheet-diary-open .cozie-sheet-close { visibility:hidden; }
 body:has(.cozie-sheet-open) :is(.demo-trigger-root, .cozie-scenarios) { visibility:hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cozie-sheet-layer, .cozie-sheet-layer :is(.cozie-sheet, .cozie-sheet-scrim) {

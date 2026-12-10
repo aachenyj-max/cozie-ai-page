@@ -43,6 +43,18 @@
   let deviceList = 'v3';
   let addedTimer;
   let selectionTimer;
+  const selectionNoticeKey = 'cozie-device-selection-notice-seen';
+  let selectionNoticeSeen = false;
+
+  function firstSelectionVisit() {
+    if (selectionNoticeSeen) return false;
+    selectionNoticeSeen = true;
+    try {
+      if (localStorage.getItem(selectionNoticeKey)) return false;
+      localStorage.setItem(selectionNoticeKey, '1');
+    } catch { /* Keep the first-visit state in memory when storage is unavailable. */ }
+    return true;
+  }
 
   function discovery() {
     return `<div class="da-scrim" data-da="exit"></div>
@@ -170,14 +182,24 @@
   }
 
   function selection() {
-    const scan = selectionIcon('M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2m2-4h14');
+    const showNotice = firstSelectionVisit();
     const refresh = selectionIcon('M20 4v5h-5m-11 2a8 8 0 0 1 13.7-5.7L20 9M4 20v-5h5m11-2a8 8 0 0 1-13.7 5.7L4 15');
     const bluetooth = selectionIcon('M12 2l5.5 5-11 10M12 22l5.5-5-11-10M12 2v20');
-    return `<div class="da-selection" lang="zh-CN">
+    return `<div class="da-selection${showNotice ? ' da-selection-checking' : ''}" lang="zh-CN">
       <header class="da-toolbar da-selection-toolbar">
         ${button('exit', img('back.svg'), 'da-back', '返回我的设备')}
         <h1 tabindex="-1">选择设备类型</h1>
-        ${button('scan-selection', scan, 'da-round da-selection-scan', '扫描设备二维码')}
+        <div class="da-selection-tools">
+          ${button('selection-cozie', img('selection-rabbit.png', 'da-selection-rabbit-idle') + img('selection-rabbit-active.png', 'da-selection-rabbit-active'), 'da-selection-rabbit', '打开 Cozie AI')}
+          ${button('scan-selection', img('selection-scan.png'), 'da-selection-scan', '扫描设备二维码')}
+        </div>
+        <div class="da-selection-notice" lang="en"${showNotice ? '' : ' hidden'}>
+          <button type="button" class="da-selection-notice-link" data-da="selection-cozie" aria-label="Check Your Device" aria-describedby="da-selection-notice-copy">
+            <span class="da-selection-notice-heading">${img('selection-warning.svg')}<span>Check Your Device</span>${img('selection-notice-chevron.svg', 'da-selection-notice-chevron')}</span>
+            <span id="da-selection-notice-copy" role="status">Please turn on your device first.</span>
+          </button>
+          ${button('dismiss-selection-notice', img('selection-notice-close.svg'), 'da-selection-notice-close', 'Dismiss device reminder')}
+        </div>
       </header>
       <div class="da-selection-scroll">
         <section class="da-selection-panel da-nearby" aria-labelledby="da-nearby-title">
@@ -305,6 +327,11 @@
     selectionTimer = setTimeout(() => { status.textContent = ''; }, 2200);
   }
 
+  function dismissSelectionNotice() {
+    assistant.querySelector('.da-selection').classList.remove('da-selection-checking');
+    assistant.querySelector('.da-selection-notice').hidden = true;
+  }
+
   const commands = {
     exit: stop,
     'refresh-selection'() {
@@ -315,6 +342,18 @@
       notifySelection('正在重新搜索附近设备');
     },
     'scan-selection'() { notifySelection('当前原型暂不支持扫码'); },
+    'selection-cozie'() {
+      const rabbit = assistant.querySelector('.da-selection-rabbit');
+      const fromNotice = assistant.querySelector('.da-selection-checking') !== null;
+      rabbit.toggleAttribute('data-cozie-device-check', fromNotice);
+      window.dispatchEvent(new CustomEvent('device-assistant-open-cozie', { detail: rabbit }));
+      rabbit.removeAttribute('data-cozie-device-check');
+      if (fromNotice) dismissSelectionNotice();
+    },
+    'dismiss-selection-notice'() {
+      dismissSelectionNotice();
+      assistant.querySelector('.da-selection-rabbit').focus({ preventScroll: true });
+    },
     skip: () => openV3(true),
     'open-v3': () => openV3(false),
     'add-device'() {

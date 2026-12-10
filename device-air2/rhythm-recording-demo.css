@@ -302,17 +302,18 @@ body:has(#demo .rr-list-layer) .cozie-status-bar > i { filter:brightness(0) inve
   color:#770523;
   font:500 14px/20px var(--font);
 }
-#demo .rr-program-head img,
-#demo .rr-program-sparkle { width:15px; height:15px; object-fit:contain; }
+#demo .rr-program-head img { width:15px; height:15px; object-fit:contain; }
+#demo .rr-program-sparkle { width:18px; height:18px; flex:none; }
 #demo .rr-program-nav {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:3px;
+  gap:4px;
   padding:4px;
   margin-bottom:8px;
   border-radius:12px;
-  background:#eee9eb;
+  background:#f0eaeb;
 }
+#demo .rr-program-nav:has([data-tab="log"][aria-selected="true"]) { margin-bottom:16px; }
 #demo .rr-program-nav button {
   position:relative;
   display:flex;
@@ -324,8 +325,9 @@ body:has(#demo .rr-list-layer) .cozie-status-bar > i { filter:brightness(0) inve
   border:0;
   border-radius:8px;
   background:transparent;
-  color:#766c75;
-  font:400 12px/16px var(--font);
+  color:#8e858a;
+  font:400 12px/18px "Cozie Home Aeonik", var(--font);
+  letter-spacing:.24px;
 }
 #demo .rr-program-nav [aria-selected="true"] { background:#fff; color:#770523; }
 #demo .rr-new-indicator {
@@ -335,7 +337,7 @@ body:has(#demo .rr-list-layer) .cozie-status-bar > i { filter:brightness(0) inve
   border-radius:50%;
   background:#d94857;
 }
-#demo .rr-program-nav .rr-new-indicator { position:absolute; top:3px; right:5px; }
+#demo .rr-tab-activity { position:absolute; top:2px; right:6px; width:12px; height:12px; }
 
 #demo .rr-official-program,
 #demo .rr-insight-card {
@@ -384,16 +386,19 @@ body:has(#demo .rr-list-layer) .cozie-status-bar > i { filter:brightness(0) inve
 #demo :is(.rr-official-program,.rr-insight-card) .rr-timeline { height:10px; --air2-stage-stimulation:#7e1234; --air2-stage-expression:#0b408e; }
 #demo .rr-official-program .rr-timeline i + i { border-inline-start:1px solid #fff; }
 
-#demo .rr-insight-intro { margin:17px 8px 26px; }
+#demo .rr-insight-intro { margin:0 8px 20px; }
 #demo .rr-insight-intro h2 {
   display:flex;
   align-items:center;
-  gap:8px;
-  margin:0 0 12px;
+  gap:6px;
+  margin:0 0 10px;
   color:#240f1b;
-  font:500 16px/22px var(--font);
+  font:500 16px/22px "Cozie Home Aeonik", var(--font);
 }
-#demo .rr-insight-intro p { margin:0; color:#544650; font:400 14px/16px var(--font); }
+#demo .rr-insight-intro p {
+  min-height:56px; margin:0;
+  font:400 14px/16px "Cozie Home Aeonik", var(--font);
+}
 #demo .rr-insight-card { padding:16px; margin-bottom:16px; }
 #demo .rr-insight-heading h3 {
   position:relative;

@@ -2,7 +2,7 @@ import { installAllSkillsStyles, openAllSkills } from './all-skills.js';
 import { figmaFrames } from './v1-frames.js';
 import { v1ReferenceCss } from './v1-reference.js';
 import { sourcePdfs } from './fixtures.js';
-import { v1PostpartumHome, v1PostpartumStyles } from './home-postpartum.js';
+import { v1PostpartumHome, v1PostpartumStyles, v1UpdateHomeReturnNotice, v1OpenHomeReturnNotice } from './home-postpartum.js';
 
 const v1Groups = [
   ['Data & Memory', [
@@ -32,6 +32,7 @@ const v1Groups = [
 ];
 const v1OnboardingScenes = new Set(['intro','health','checkup','care','chat','mom','baby','personal']);
 const v1FullscreenChatScenes = new Set(['intro','chat','chat-motion']);
+const v1SheetFlowScenes = new Set(['intro','chat','health','care','checkup','personal','experts','quote','points','review']);
 const v1Scenes = Object.fromEntries(v1Groups.flatMap(([, list]) => list.map(row => [row[0], row])));
 v1Scenes.mom = ['mom',2500,'Memory · Clare'];
 v1Scenes.baby = ['baby',2769,'Memory · Bonnie'];
@@ -159,6 +160,23 @@ v1Ui.textContent = `
   [data-node-id="1:2615"] { min-height:44px; align-items:center; }
   .v1-history-close { position:absolute; inset:0 0 0 310px; background:transparent; cursor:pointer; }
   .v1-history-close:focus-visible { outline-offset:-2px; }
+  .v1-canvas[data-history-preview] > :first-child {
+    translate:310px 0; border-radius:48px; box-shadow:-6px 0 24px #240f1b1f;
+  }
+  .v1-canvas[data-history-preview] > .v1-history-drawer {
+    position:absolute; inset:0; background:linear-gradient(to right, white 310px, transparent 310px);
+  }
+  .v1-history-drawer :is([data-node-id="1:5620"], [data-node-id="1:5623"]) { top:auto; bottom:34px; }
+  .v1-history-entries { position:absolute; inset:198px auto 112px 8px; width:294px; overflow:auto; scrollbar-width:thin; }
+  .v1-history-date { padding:0 16px; margin:0 0 8px; line-height:20px; font-size:14px; color:#9f969b; }
+  .v1-history-date:not(:first-child) { margin-top:20px; }
+  .v1-history-entry {
+    display:flex; width:100%; min-height:44px; gap:10px; align-items:center; justify-content:space-between;
+    padding:8px 14px 8px 16px; border:0; border-radius:12px; background:transparent;
+    color:#240f1b; text-align:left; font:inherit; font-size:16px; line-height:20px; cursor:pointer;
+  }
+  .v1-history-entry[aria-current="true"] { background:#f0eeef; }
+  .v1-history-entry time { color:#9f969b; font-size:14px; white-space:nowrap; }
   [data-name="Card/Permission · Care log"] [data-node-id="1:2661"] { border-bottom:0; }
   .v1-panel { position:absolute; z-index:20; inset:0; display:grid; align-items:end; background:#240f1b58; }
   .v1-panel > section { max-height:80%; overflow:auto; padding:24px 20px 28px; background:#f9f7f5; border-radius:28px 28px 0 0; box-shadow:0 -16px 46px #240f1b19; }
@@ -681,14 +699,55 @@ function v1ChatTopic(topbar, key) {
   topbar.append(heading);
 }
 
+let v1HistoryPreview;
+let v1OpenedHistoryScene;
+let v1SelectedHistory = '';
+try { v1SelectedHistory = localStorage.getItem('cozie-v1-selected-history') || ''; } catch {}
 function v1OpenHistory() {
+  v1HistoryPreview = v1Canvas.firstElementChild;
   v1MainState.historyReturn = v1State.scene;
   v1Go('sidebar');
 }
 function v1CloseHistory() {
   const destination = v1State.historyReturn || 'today';
+  v1HistoryPreview = undefined;
   v1State.historyReturn = null;
   v1Go(destination);
+}
+
+function v1HistoryEntries() {
+  const list = v1Element('div',undefined,'v1-history-entries');
+  const entries = [5605,5607,5609,5611,5614,5616,5618].map((id,index) => {
+    const title = v1Node(id);
+    const date = v1Node(id + 1);
+    const key = String(id);
+    const row = v1Element('button',undefined,'v1-history-entry');
+    row.type = 'button';
+    row.append(v1Element('span',title.textContent),v1Element('time',date.textContent));
+    if (key === (v1SelectedHistory || '5605')) row.setAttribute('aria-current','true');
+    row.onclick = () => {
+      v1SelectedHistory = key;
+      try { localStorage.setItem('cozie-v1-selected-history',key); } catch {}
+      v1HistoryPreview = undefined;
+      v1State.historyReturn = null;
+      const scene = ['personal','review','follow','points'][index % 4];
+      v1OpenedHistoryScene = scene === 'follow' ? 'chat' : scene;
+      v1Go(scene);
+    };
+    title.remove();
+    date.remove();
+    return {key,row,today:index < 4};
+  });
+  const selected = entries.find(entry => entry.key === v1SelectedHistory);
+  if (selected && !selected.today) list.append(selected.row);
+  for (const [today,label,id] of [[true,'Today',5603],[false,'Earlier',5613]]) {
+    list.append(v1Element('p',label,'v1-history-date'));
+    if (today && selected?.today) list.append(selected.row);
+    list.append(...entries.filter(entry => entry.today === today && entry !== selected).map(entry => entry.row));
+    v1Node(id).remove();
+  }
+  v1Node(5604).remove();
+  v1Canvas.firstElementChild.append(list);
 }
 function v1Chat() {
   v1Node(2593).remove();
@@ -699,7 +758,9 @@ function v1Chat() {
   content.setAttribute('role','region');
   content.setAttribute('aria-label','Conversation');
   content.tabIndex = 0;
-  v1Put(2592,'How can I help?');
+  v1Put(2592, v1PumpSessionId === 'device-selection-check'
+    ? 'Please turn on your device first. Then return to device selection and refresh Nearby Devices to search again.'
+    : 'How can I help?');
   if (v1State.diaryReply) {
     const [title,reply] = v1State.diaryReply;
     const turn = v1Element('div',undefined,'v1-diary-chat');
@@ -1783,10 +1844,7 @@ function v1Diary(scene) {
       v1Canvas.firstElementChild.append(letters);
     }
     v1Bind(5620,'New Chat',v1NewChat);
-    [5605,5607,5609,5611,5614,5616,5618].forEach((id,index) => {
-      const title = v1Node(id)?.textContent;
-      v1Bind(id,title,() => v1Go(['personal','review','follow','points'][index % 4]));
-    });
+    if (scene === 'sidebar') v1HistoryEntries();
   }
   if (scene === 'diary') v1RenderDiaryPage();
   if (scene === 'nudge') {
@@ -2724,10 +2782,12 @@ function v1Markup(html) {
 }
 function v1Fit(height) {
   const viewportWidth = document.documentElement.clientWidth;
-  const sharedHome = v1State.scene === 'nudge' && document.documentElement.classList.contains('prototype-tab-host');
+  const scene = v1State.scene;
+  const layoutScene = scene === 'sidebar' && v1HistoryPreview ? v1State.historyReturn : scene;
+  const sharedHome = scene === 'nudge' && document.documentElement.classList.contains('prototype-tab-host');
   const viewportHeight = sharedHome ? innerHeight : window.visualViewport?.height || innerHeight;
   const statusHeight = v1InSheet ? 58 : 0;
-  const flow = v1InSheet && ['intro','chat','health','care','checkup','personal','experts','quote','points'].includes(v1State.scene);
+  const flow = v1InSheet && v1SheetFlowScenes.has(layoutScene);
   const fullscreenMobile = v1Canvas.hasAttribute('data-fullscreen-chat') && viewportWidth <= 600;
   const mobileHome = !v1InSheet && v1State.scene === 'nudge' && viewportWidth <= 600;
   const fit = sharedHome && mobileHome ? viewportWidth / 402 :
@@ -2820,8 +2880,10 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   const show = Boolean(key) && (key === 'index' || Boolean(v1Scenes[key]));
   v1Host.hidden = !show;
   document.body.classList.toggle('v1-active',show);
-  const fullscreenChat = !v1InSheet && v1FullscreenChatScenes.has(key);
-  const enteringChat = fullscreenChat && v1State.scene && !v1FullscreenChatScenes.has(v1State.scene) &&
+  const layoutScene = key === 'sidebar' && v1HistoryPreview ? v1State.historyReturn : key;
+  const fullscreenChat = !v1InSheet && (v1FullscreenChatScenes.has(layoutScene) || layoutScene === v1OpenedHistoryScene);
+  const enteringChat = key !== 'sidebar' && fullscreenChat && v1State.scene && v1State.scene !== 'sidebar' &&
+    !v1FullscreenChatScenes.has(v1State.scene) &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const previousPage = enteringChat ? v1Canvas.firstElementChild : null;
   const previousBounds = previousPage?.getBoundingClientRect();
@@ -2829,7 +2891,7 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   v1Canvas.toggleAttribute('data-fullscreen-chat', fullscreenChat);
   document.body.classList.toggle('v1-fullscreen-chat', fullscreenChat);
   if (!show) return;
-  if (v1InSheet) window.parent.postMessage({type:'cozie-sheet-history', open:key === 'sidebar'},
+  if (v1InSheet) window.parent.postMessage({type:'cozie-sheet-history', open:key === 'sidebar', diary:key === 'diary'},
     location.protocol === 'file:' ? '*' : location.origin);
   v1State.scene = key;
   v1Canvas.dataset.dark = String(key.startsWith('night'));
@@ -2848,6 +2910,7 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   const statusBar = v1Canvas.querySelector('[data-name="Shell/Status bar"],[data-name="Status bar - iPhone"]');
   if (statusBar) statusBar.innerHTML = CozieStatusBar.markup(key.startsWith('night'));
   v1Canvas.firstElementChild.setAttribute('aria-label',frame[2]);
+  v1Canvas.toggleAttribute('data-history-preview', key === 'sidebar' && Boolean(v1HistoryPreview));
   if (key === 'sidebar') {
     v1Node(5543).inert = true;
     const close = v1Element('button',undefined,'v1-history-close');
@@ -2855,6 +2918,13 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
     v1Clickable(close,'Close history',v1CloseHistory);
     v1Canvas.firstElementChild.append(close);
     v1Diary(key);
+    v1Canvas.firstElementChild.classList.add('v1-history-drawer');
+    if (v1HistoryPreview) {
+      v1Node(5543).remove();
+      v1HistoryPreview.inert = true;
+      v1HistoryPreview.setAttribute('aria-hidden','true');
+      v1Canvas.prepend(v1HistoryPreview);
+    }
     return;
   }
   if (!v1InSheet && !fullscreenChat && (v1OnboardingScenes.has(key) || key === 'diary')) v1AddTabBar(v1Canvas.firstElementChild);
@@ -2896,6 +2966,7 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   if (previousSize?.width) v1SlideChatOver(previousPage, previousBounds, previousSize);
 }
 window.addEventListener('hashchange', event => {
+  v1UpdateHomeReturnNotice(event.oldURL);
   if (location.hash === '#device') {
     if (v1State === v1PackingState) {
       v1ClearResponse();
@@ -2909,7 +2980,7 @@ window.addEventListener('hashchange', event => {
   v1Render();
 });
 window.addEventListener('cozie-prototype-open-dock', () => {
-  if (v1State.scene === 'nudge') v1EnterCozie();
+  if (v1State.scene === 'nudge' && !v1OpenHomeReturnNotice()) v1EnterCozie();
 });
 window.addEventListener('resize',() => { if (!v1Host.hidden) v1Fit(v1Scenes[v1State.scene]?.[3] || 874); });
 window.addEventListener('keydown',event => {
@@ -2921,8 +2992,8 @@ window.addEventListener('keydown',event => {
   }
   if (v1Host.hidden) return;
   if (panel) panel.remove();
-  else if (v1Canvas.hasAttribute('data-fullscreen-chat')) v1CloseFullscreenChat();
   else if (v1State.scene === 'sidebar') v1CloseHistory();
+  else if (v1Canvas.hasAttribute('data-fullscreen-chat')) v1CloseFullscreenChat();
   else if (['mom','baby'].includes(v1State.scene)) v1LeaveMemory();
   else if (['health','checkup','care'].includes(v1State.scene)) v1Go('intro');
   else if (v1OnboardingScenes.has(v1State.scene)) return;

@@ -125,10 +125,11 @@
     layer.inert = false;
     layer.classList.add('is-open');
     shell.classList.add('cozie-sheet-open');
-    if (sheet.classList.contains('cozie-sheet-history-open')) frame.focus({ preventScroll: true });
+    if (sheet.matches('.cozie-sheet-history-open, .cozie-sheet-diary-open')) frame.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
     const controlEntry = button.matches('.cozie-control-entry, .pump-start-popup-chat');
-    pendingSession = controlEntry && state.running ? (state.air2ActiveSessionId || null) : null;
+    pendingSession = button.hasAttribute('data-cozie-device-check') ? 'device-selection-check' :
+      controlEntry && state.running ? (state.air2ActiveSessionId || null) : null;
     pendingGuideEntry = button.dataset.cozieGuideNotice || '';
     painSession = controlEntry && !pendingGuideEntry ? v3ProPainSession() : null;
     if (painSession) pendingSession = painSession;
@@ -221,7 +222,7 @@
   close.addEventListener('click', closeSheet);
   scrim.addEventListener('click', closeSheet);
   layer.querySelector('.cozie-sheet-focus-end').addEventListener('focus', () => {
-    if (sheet.matches('.cozie-sheet-history-open, .cozie-sheet-skills-open')) frame.focus();
+    if (sheet.matches('.cozie-sheet-history-open, .cozie-sheet-skills-open, .cozie-sheet-diary-open')) frame.focus();
     else (expand.hidden ? close : expand).focus();
   });
   window.addEventListener('keydown', event => {
@@ -281,6 +282,7 @@
     }
     if (event.data?.type === 'cozie-sheet-history') {
       sheet.classList.toggle('cozie-sheet-history-open', event.data.open === true);
+      sheet.classList.toggle('cozie-sheet-diary-open', event.data.diary === true);
     }
   });
 

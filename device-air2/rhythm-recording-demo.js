@@ -129,21 +129,18 @@
     return '<header class="v4-top rr-page-header"><button class="v4-circle" type="button" data-rr="' + action + '" aria-label="Back">' + icon('control-back.svg') + '</button><h1>' + title + '</h1><span></span></header>';
   }
 
-  function sparkle() {
-    return '<img class="rr-program-sparkle" src="./assets/report-ai-sparkle.svg" alt="">';
-  }
-
   function tabs() {
     var newInsight = insights.some(function (insight) {
       return !reviewedInsights.has(insight.id) && insight.id === 'milk-flow';
     });
-    var options = [['momcozy','Recommended'],['created','Customize'],['log','Record']];
+    var options = [['momcozy','Recommended'],['created','Customize'],['log','Insight']];
     return '<div class="rr-program-nav" role="tablist" aria-label="Programs">' +
       options.map(function (option) {
         var record = option[0] === 'log';
         return '<button type="button" role="tab" aria-selected="' + (state.rrListTab === option[0]) +
-          '" data-rr="tab" data-tab="' + option[0] + '">' + (record ? sparkle() : '') + option[1] +
-          (record && newInsight ? '<i class="rr-new-indicator" aria-label="New insight"></i>' : '') + '</button>';
+          '" data-rr="tab" data-tab="' + option[0] + '">' +
+          (record ? '<img class="rr-program-sparkle" src="./assets/report-sparkle-figma.svg" alt="">' : '') + option[1] +
+          (record && newInsight ? '<img class="rr-tab-activity" src="./assets/rhythm-insight-activity.svg" alt="" aria-hidden="true">' : '') + '</button>';
       }).join('') + '</div>';
   }
 
@@ -212,8 +209,8 @@
   }
 
   function logPrograms() {
-    return '<section class="rr-insight-intro"><h2>' + sparkle() + 'Cozie Insight</h2>' +
-      '<p>As you adjust, Cozie saves your go-to settings. Reuse a favorite hands-free next time, so you can focus on what matters.</p></section>' +
+    return '<section class="rr-insight-intro"><h2><img class="rr-program-sparkle" src="./assets/rhythm-insight-sparkle.svg" alt="">Cozie</h2>' +
+      '<p class="cozie-text-sweep">As you adjust, Cozie saves your go-to settings. Reuse a favorite hands-free next time, so you can focus on what matters.</p></section>' +
       insights.map(insightCard).join('') +
       '<details class="rr-log-history"><summary>Sessions</summary><div class="rr-log-list" aria-label="Pumping session logs">' +
       state.rrSessionLogs.map(logRow).join('') + '</div></details>';
@@ -450,6 +447,15 @@
   function repaint() {
     if (typeof window.v4View === 'function') window.v4View();
   }
+
+  let insightCopy, stopInsightSweep;
+  new MutationObserver(function () {
+    const nextCopy = host.querySelector('.rr-list-layer:not(.rr-list-leaving) .rr-insight-intro p');
+    if (nextCopy === insightCopy) return;
+    stopInsightSweep?.();
+    insightCopy = nextCopy;
+    stopInsightSweep = nextCopy ? observeCozieTextSweep(nextCopy, nextCopy.closest('.rr-list-content')) : null;
+  }).observe(host, {childList:true});
 
   function finishLogged() {
     state.modal = null;

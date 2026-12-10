@@ -78,11 +78,71 @@ export const v1PostpartumStyles = `
   .postpartum-shop h3 { font-size:16px; line-height:22px; font-weight:500; }
   .postpartum-shop p { margin-top:12px; color:#503f49; font-size:12px; line-height:18px; }
   .postpartum-modal-copy { color:#503f49; font-size:14px; line-height:1.5; }
+  .postpartum-return-notice {
+    position:absolute; z-index:2; inset:auto 24px calc(94px + env(safe-area-inset-bottom, 0px)) auto;
+    width:min(272px,calc(100% - 48px)); border-radius:22px; background:#fffbf5;
+    box-shadow:0 10px 14px #78052429;
+  }
+  .v1-postpartum-home .postpartum-return-notice-open {
+    display:grid; gap:10px; width:100%; padding:14px 14px 12px 16px; border-radius:inherit;
+    background:transparent; text-align:left; font-size:14px; line-height:1.4;
+  }
+  .postpartum-return-notice-byline { display:flex; align-items:center; gap:6px; padding-right:40px; }
+  .postpartum-return-notice-byline strong { color:#770523; font-size:13px; font-weight:500; }
+  .postpartum-return-notice-byline small { color:#786f75; font-size:12px; }
+  .postpartum-return-notice-title { font:italic 18px/1.25 "Source Serif 4", Georgia, serif; }
+  .v1-postpartum-home .postpartum-return-notice-close {
+    position:absolute; inset:0 0 auto auto; display:grid; place-items:center;
+    width:44px; height:44px; border-radius:50%; background:transparent;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .postpartum-return-notice { animation:postpartum-return-notice-in 240ms ease-out both; }
+  }
+  @keyframes postpartum-return-notice-in { from { opacity:0; translate:0 6px; } }
 `;
 
 let v1PostpartumOffset = 0;
 let v1CheckinOffset = 0;
 let v1PumpingReminderDone = false;
+const v1IsHomeRoute = hash => !hash || hash === '#v1/nudge';
+let v1HomeVisited = v1IsHomeRoute(location.hash);
+let v1HomeReturns = 0;
+let v1HomeReturnNoticeOpen = false;
+
+function v1MountHomeReturnNotice(page) {
+  if (!v1HomeReturnNoticeOpen || !page || page.querySelector('.postpartum-return-notice')) return;
+  page.insertAdjacentHTML('beforeend', `<aside class="postpartum-return-notice" data-node-id="1209:11457" aria-label="Cozie notification">
+    <button type="button" class="postpartum-return-notice-open" data-home-action="open-return-notice">
+      <span class="postpartum-return-notice-byline"><strong>Cozie</strong><small>· just now</small></span>
+      <span class="postpartum-return-notice-title">9 feeds since 7 AM</span>
+      <span>Growth-spurt week. Check she’s getting enough?</span>
+    </button>
+    <button type="button" class="postpartum-return-notice-close" data-home-action="dismiss-return-notice" aria-label="Dismiss notification"><img src="${v1Asset('assets/v1/home-postpartum-nudge-close.svg')}" alt=""></button>
+  </aside>`);
+}
+
+export function v1UpdateHomeReturnNotice(oldURL) {
+  if (!document.documentElement.classList.contains('prototype-tab-host')) return;
+  if (!v1IsHomeRoute(location.hash)) {
+    v1HomeReturnNoticeOpen = false;
+    v1Canvas.querySelector('.postpartum-return-notice')?.remove();
+  } else if (!v1IsHomeRoute(new URL(oldURL).hash)) {
+    if (v1HomeVisited) v1HomeReturns++;
+    v1HomeVisited = true;
+    v1HomeReturnNoticeOpen = v1HomeReturns === 2;
+    v1MountHomeReturnNotice(v1Canvas.querySelector('.v1-postpartum-home'));
+  }
+}
+
+export function v1OpenHomeReturnNotice() {
+  if (!v1HomeReturnNoticeOpen) return false;
+  v1HomeReturnNoticeOpen = false;
+  const [title,,reply] = v1ReminderTypes.feeding;
+  v1State.chatReturn = 'nudge';
+  v1State.diaryReply = [title,reply];
+  v1Go('chat');
+  return true;
+}
 
 export function v1PostpartumHome() {
   const asset = name => v1Asset('assets/v1/home-postpartum-' + name);
@@ -140,6 +200,7 @@ export function v1PostpartumHome() {
   </div>`;
 
   const page = v1Canvas.firstElementChild;
+  v1MountHomeReturnNotice(page);
   const scroll = page.querySelector('.postpartum-scroll');
   const checkinRail = page.querySelector('.postpartum-checkins');
   scroll.scrollTop = v1PostpartumOffset;
@@ -150,6 +211,12 @@ export function v1PostpartumHome() {
     const trigger = event.target.closest('[data-home-action]');
     const action = trigger?.dataset.homeAction;
     if (!action) return;
+    if (action === 'open-return-notice') return v1OpenHomeReturnNotice();
+    if (action === 'dismiss-return-notice') {
+      v1HomeReturnNoticeOpen = false;
+      trigger.closest('.postpartum-return-notice').remove();
+      return page.querySelector('[data-home-action="notifications"]').focus({preventScroll:true});
+    }
     if (action === 'calendar') return v1Legacy('calendar');
     if (action === 'notifications') {
       v1NextReminder('nudge');

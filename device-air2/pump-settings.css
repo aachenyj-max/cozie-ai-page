@@ -76,6 +76,7 @@
 #demo .pump-settings-trailing,
 #demo .pump-settings-charges { display:flex; align-items:center; gap:8px; }
 #demo .pump-settings-model { gap:18px; }
+#demo .pump-settings-device-badge { display:grid; place-items:center; width:50px; }
 #demo .pump-settings-model strong { display:block; font-size:16px; font-weight:500; margin-bottom:6px; }
 #demo .pump-settings-photo { position:relative; display:grid; place-items:center; width:50px; height:36px; overflow:hidden; }
 #demo .pump-settings-photo:not(.v3-photo) img { width:50px; height:36px; object-fit:contain; }

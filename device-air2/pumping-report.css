@@ -206,36 +206,7 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 .report-stages-title .report-heading-info {margin-left:0}
 
 .report-settings-note {
-  --note-lines:1;
-  --note-sweep-steps:calc(var(--note-lines) + 1);
-  --note-sweep-step-duration:2.75s;
   margin:0 var(--report-gutter) 16px;
-  color:#785568;
-  font-weight:400;
   line-height:1.5;
 }
 .report-stages > .report-muted {margin-inline:var(--report-gutter)}
-@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  @supports (background-clip:text) {
-    .report-settings-note.is-visible {
-      background-color:currentColor;
-      background-image:linear-gradient(105deg, transparent 43%, #fff 49%, #fff 51%, transparent 57%);
-      background-size:240% 1lh;
-      background-position:100% 0;
-      background-repeat:no-repeat;
-      background-clip:text;
-      -webkit-text-fill-color:transparent;
-      animation:
-        report-settings-sweep var(--note-sweep-step-duration) ease-in-out 220ms infinite both,
-        report-settings-next-line calc(var(--note-sweep-steps) * var(--note-sweep-step-duration)) steps(var(--note-sweep-steps)) 220ms infinite both;
-    }
-  }
-}
-@keyframes report-settings-sweep {
-  from {background-position-x:100%}
-  85%,to {background-position-x:0%}
-}
-@keyframes report-settings-next-line {
-  from {background-position-y:0}
-  to {background-position-y:calc(var(--note-sweep-steps) * 1lh)}
-}
