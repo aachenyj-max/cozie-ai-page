@@ -195,8 +195,6 @@
 #demo .r53-trend-readout .r2-latest::before { content:none; }
 #demo .r53-trend-label { display:grid; gap:6px; text-align:center; font-size:10px; line-height:10px; color:#7c6f76; }
 #demo .r53-trend-label small { font-size:inherit; }
-#demo .r53-home-data-note { margin:5px 0 0; color:#7c6f76; font-size:10px; line-height:12px; }
-#demo .v4-trend .r53-home-data-note { padding-inline:20px; }
 #demo .r53-lactation-summary {
   display:grid;
   grid-template-columns:minmax(0,101fr) minmax(0,88fr) minmax(0,75fr);

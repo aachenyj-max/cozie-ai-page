@@ -122,7 +122,7 @@
       volume:milk[k], peak:trace.samples.reduce((max,p)=>Math.max(max,p[k]),0)
     }]));
     return {startedAt:trace.startedAt, model:trace.model, supportsPrograms:trace.supportsPrograms, measuresMilkFlow:trace.measuresMilkFlow, elapsed, duration:elapsed, segments, samples:trace.samples,
-      sides:metrics, pumpedSides, letdowns, original:milk, valid:milk.l+milk.r>0 || elapsed>300};
+      sides:metrics, pumpedSides, letdowns, original:milk};
   }
   function total(r) { return r.sides.l.volume+r.sides.r.volume; }
   const chartPadding={l:34,r:12,t:18,b:26};
@@ -168,7 +168,7 @@
   function stages(r) {
     const visibleSides=reportSides(r);
     const columns=r.measuresMilkFlow?'':' report-stage-no-milk';
-    return `<section class="report-section">
+    return `<section class="report-section report-stages">
       <div class="report-section-title report-stages-title"><div class="report-heading-label">${sparkle}<h2>Session stages</h2></div>${info("session stages", "The stages show the modes, levels and duration used during this session.")}</div>
       <p class="report-settings-note">We’ve saved the suction and speed settings you settled on for next time. Cozie AI keeps learning what you like.</p>
       <div class="report-stages-track">${r.segments.map(s=>`<i class="${s.mode}" style="flex:${s.duration}"></i>`).join('')}</div>
@@ -198,7 +198,6 @@
       </header>
       <div class="report-scroll">
         <div class="report-date">${date}</div>
-        <p class="report-muted" data-report-no-milk${r.valid?' hidden':''}>No milk was recorded and pumping lasted 5 minutes or less.</p>
         <section class="report-entry r47-log" aria-labelledby="report-milk-title"><h2 id="report-milk-title">Milk Output</h2>
           ${window.air2LogAmounts(state.milkL || 0, state.milkR || 0, false, singleSide(r), true)}
           <div class="report-entry-duration"><span>Duration</span><b>${reportDuration(r.duration)}</b></div>
@@ -283,8 +282,7 @@
     settingsNoteResize=null;
     const milk=readings(state);
     for (const k of reportSides(report)) report.sides[k].volume=milk[k];
-    report.valid=total(report)>0 || report.duration>300;
-    if (report.valid) {
+    if (total(report)>0 || report.duration>300) {
       state.rrConclusionPhases=rhythmPhases();
       state.rrConclusionDuration=clock(report.duration);
       state.hasLogged=true;
@@ -439,8 +437,6 @@
     if (!report || !overlay) return;
     const milk=readings(state);
     for (const k of reportSides(report)) report.sides[k].volume=milk[k];
-    report.valid=total(report)>0 || report.duration>300;
-    overlay.querySelector('[data-report-no-milk]').hidden=report.valid;
   });
   function pendingLog() {
     if (pending) return {date:reportDate(pending),duration:pending.duration,
@@ -467,7 +463,6 @@
     const milk=readings(state);
     for (const k of reportSides(pending)) pending.sides[k].volume=milk[k];
     pending.edited=pending.duration!==pending.elapsed || reportSides(pending).some(k=>milk[k]!==pending.original[k]);
-    pending.valid=total(pending)>0 || pending.elapsed>300;
     const session=pending;
     pending=null;
     show(session);

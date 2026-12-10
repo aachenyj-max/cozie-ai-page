@@ -2,7 +2,7 @@
 (function(){
 function currentTitle(){return state.selectedProgram||(state.mode==='expression'?'Expression':state.mode==='mixed'?'Mixed':'Stimulation');}function timerMarkup(){return state.running?`<em class="v4-time c35-time">${time(state.timer||0)}</em>`:'';}function controlNotice(){
   const notice = pumpControlNotice();
-  if (notice?.kind === 'start-warning') return '';
+  if (['start-warning','pumping-start'].includes(notice?.kind)) return '';
   if (notice?.kind === 'guide-skip' && notice.entry === 'device') {
     return `<section class="c36-notice c36-guide-skip c36-device-guide-skip" data-notice="${notice.id}"><button type="button" data-cozie-sheet data-cozie-guide-notice="device" aria-haspopup="dialog" aria-controls="cozie-sheet"><p>${notice.text}</p></button></section>`;
   }

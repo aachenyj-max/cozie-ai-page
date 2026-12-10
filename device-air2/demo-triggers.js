@@ -65,7 +65,7 @@
     var notice = pumpControlNotice();
     var screen = document.querySelector('#demo .v4-control');
     if (!screen) return;
-    screen.classList.toggle('air2-warm-notice', !!notice && notice.kind !== 'start-warning' && (notice.kind !== 'guide-skip' || !!notice.backdrop));
+    screen.classList.toggle('air2-warm-notice', !!notice && !['start-warning','pumping-start'].includes(notice.kind) && (notice.kind !== 'guide-skip' || !!notice.backdrop));
   }
   function paint(){ if(typeof window.v4View==='function') window.v4View(); else if(typeof window.view==='function') window.view(); patchNotice(); }
   function showTimedControlNotice(s, kind, text, variant) {
@@ -75,7 +75,7 @@
     setTimeout(function () {
       if (s.controlNotice !== notice) return;
       s.controlNotice = null;
-      paint();
+      if (s.page === 'control' && !s.modal) paint();
     }, 5000);
   }
   function detectsLetdown(s) {
@@ -100,7 +100,7 @@
     s.air2LastPhysicsAt = Date.now();
     s.air2SessionEnded = false;
     window.Air2Report?.start(s);
-    showTimedControlNotice(s, 'pumping-start', 'If you experience any issues while pumping, feel free to contact me anytime.');
+    showTimedControlNotice(s, 'pumping-start', 'I’m right here with you.');
     if (window.air2DemoRun) window.air2DemoRun = {prompted:false,autoMoved:false,finishing:false,lastMilkTick:0};
   }
   function nextPhase(s) {

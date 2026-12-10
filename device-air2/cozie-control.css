@@ -246,11 +246,6 @@
 
 #demo .pump-control-header .pump-control-active-rabbit { align-self:center; }
 
-/* Startup notices sit between the header and the live readouts. */
-#demo .v4-control:has(.pump-control-header-start-notice) > .c36-notice {
-  animation:none !important;
-  opacity:1;
-}
 /* Keep the reminder readable until its five-second timer expires. */
 #demo .v4-control .c36-guide-skip { animation-name:none !important; opacity:1; }
 #demo .air2-warm-notice .c36-guide-skip p { color:#59352a!important; opacity:.8; font:400 12px/18px var(--font)!important; letter-spacing:.24px; }
@@ -302,7 +297,7 @@
 #demo .pump-control-header [data-cozie-guide-notice="device"] > img { width:40px; height:40px; filter:none; }
 
 @media (prefers-reduced-motion:no-preference) {
-  #demo .pump-alert-returning .cozie-control-entry {
+  #demo .pump-alert-returning:not(.pump-start-popup-returning) .cozie-control-entry {
     animation:pump-rabbit-return var(--pump-rabbit-return-duration) cubic-bezier(.22,.72,.28,1) both;
     animation-delay:calc(-1 * var(--pump-rabbit-return-age));
   }
@@ -328,25 +323,8 @@
   to { width:100%; height:100%; background:var(--pump-toolbar-fill); box-shadow:var(--pump-toolbar-edge); }
 }
 
-#demo .v3-pro-control:has(.pump-control-header-start-notice) .v3-pro-console {
-  top:151px;
-  width:140px;
-  height:140px;
-}
-#demo .m5-control:has(:is(.pump-control-header-start-notice, .pump-control-header-guide-notice)) > .m5-hardware { top:174px; }
-#demo .m5-control:has(:is(.pump-control-header-start-notice, .pump-control-header-guide-notice)) > .m5-controls { top:354px; }
-
-#demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start {
-  top:110px !important;
-  min-height:54px !important;
-}
-#demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start p {
-  max-width:286px !important;
-  color:#59352a !important;
-  opacity:.8;
-  font:400 12px/18px "Cozie Reminder Aeonik", "Avenir Next", sans-serif !important;
-  letter-spacing:.24px;
-}
+#demo .m5-control:has(.pump-control-header-guide-notice) > .m5-hardware { top:174px; }
+#demo .m5-control:has(.pump-control-header-guide-notice) > .m5-controls { top:354px; }
 
 @media (prefers-reduced-motion:no-preference) {
   #demo .v4-control.pump-notice-transition > :is(.v4-pump-row,.v3-pro-console,.m5-hardware,.m5-controls) {
@@ -354,7 +332,7 @@
                width 440ms cubic-bezier(.25,.65,.3,1),
                height 440ms cubic-bezier(.25,.65,.3,1);
   }
-  #demo .v4-control.has-c36-notice.air2-warm-notice > :is(.c36-pumping-start, .c36-guide-skip) {
+  #demo .v4-control.has-c36-notice.air2-warm-notice > .c36-guide-skip {
     animation:pump-notice-copy-in 440ms ease both !important;
   }
 }
@@ -393,7 +371,7 @@
   font-display:swap;
 }
 
-#demo .pump-start-warning {
+#demo :is(.pump-start-warning, .pump-start-popup) {
   display:grid;
   grid-template-columns:14px minmax(0,1fr) 18px;
   align-items:center;
@@ -409,7 +387,7 @@
     inset 2px -4px 8px #241b130b,
     inset -7px 6px 11px #fffc;
 }
-#demo .pump-start-warning p {
+#demo :is(.pump-start-warning p, .pump-start-popup-chat) {
   margin:-2px 0;
   font:500 12px/18px "Cozie Warning Aeonik", "Avenir Next", sans-serif;
   letter-spacing:.24px;
@@ -417,7 +395,7 @@
   translate:0 -1px;
   -webkit-font-smoothing:antialiased;
 }
-#demo .pump-start-warning button {
+#demo :is(.pump-start-warning button, [data-dismiss-pump-start-popup]) {
   display:grid;
   place-items:center;
   width:32px;
@@ -431,4 +409,42 @@
 }
 #demo .pump-start-warning[data-variant="start-over-30-minutes"] {
   min-height:84px;
+}
+
+#demo .v4-control > .pump-control-header-start-notice {
+  grid-template-columns:minmax(60px,1fr) minmax(0,232px) minmax(60px,1fr);
+  column-gap:6px;
+}
+#demo .pump-control-header-start-notice .pump-control-active-rabbit {
+  --pump-rabbit-surface:url('./assets/device-assistant/reminder-ring.svg') center no-repeat, #fff6f8;
+  --pump-rabbit-rim:transparent;
+  --pump-rabbit-shadow:none;
+}
+#demo .pump-control-header-start-notice .pump-control-active-rabbit > img {
+  width:40px;
+  height:40px;
+  filter:none;
+}
+#demo .pump-start-popup {
+  grid-template-columns:minmax(0,1fr) 32px;
+  gap:0;
+  width:100%;
+  min-height:56px;
+  padding:0 6px 0 12px;
+}
+#demo .pump-start-popup-chat {
+  align-self:stretch;
+  min-width:0;
+  margin:0;
+  padding:0 4px;
+  border:0;
+  border-radius:18px;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  translate:none;
+}
+#demo [data-dismiss-pump-start-popup] { margin:0; }
+@media (prefers-reduced-motion:no-preference) {
+  #demo .pump-alert-entering .pump-start-popup { animation:pump-notice-copy-in 280ms ease-out both; }
 }

@@ -320,7 +320,6 @@
     const path = smoothPath(points);
     const fill = path + ' L ' + lastX + ' 125 H ' + firstX + ' Z';
     const labels = days.map(({date}) => `<span class="r53-trend-label">${['S','M','T','W','T','F','S'][date.getDay()]}<small>${date.getMonth()+1}/${date.getDate()}</small></span>`).join('');
-    const summary = days.every(day => day.sample) ? 'Sample week' : days.some(day => day.sample) ? 'Includes sample data' : '';
     return `<div class="r2-trend-wrap r53-smooth-trend r53-trend-week">
       <div class="r2-y-axis"><span>${max} oz</span><span>${2*interval}</span><span>${interval}</span><span>0</span></div>
       <div class="r2-trend-scroll" data-trend-drag data-r2-scroll="latest" tabindex="0" role="region" aria-label="Pumping trend history">
@@ -336,7 +335,7 @@
         <img src="./assets/trend-selection-guide.svg" alt="">
         <button class="r53-trend-tooltip" type="button"><span></span><span></span></button>
       </div>
-    </div>${summary ? `<p class="r53-home-data-note">${summary}</p>` : ''}`;
+    </div>`;
   };
 
   function trendPoint(scroller, offset) {
@@ -507,8 +506,7 @@
       <span><small>Last Pump</small><b>${age}</b></span><span><small>Next session</small><b>${nextSession}</b></span><span><small>Sessions</small><b>${today.length}</b></span>
     </div><div class="r2-session-chart"><div class="r2-session-scroll r53-real-sessions"${initialScroll} tabindex="0" role="region" aria-label="Pumping sessions">
       ${bars}${plans}<button type="button" class="r55-add-session" data-r55-add-milk aria-label="Log pumping amount"${disabled}><img src="./assets/lactation-session-add.svg" alt=""></button>
-    </div><img class="r53-session-fade" src="./assets/lactation-session-fade.png" alt=""><div class="r2-session-y"><span>OZ</span><span>30</span><span>20</span><span>10</span><span>0</span></div></div>
-    <p class="r53-home-data-note">${isSample ? 'Sample sessions and schedule' : 'Today’s sessions · Sample schedule'}</p>`;
+    </div><img class="r53-session-fade" src="./assets/lactation-session-fade.png" alt=""><div class="r2-session-y"><span>OZ</span><span>30</span><span>20</span><span>10</span><span>0</span></div></div>`;
   };
 
   var r53AutoCard = window.v4AutoCard;

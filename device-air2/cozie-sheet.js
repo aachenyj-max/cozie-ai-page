@@ -116,7 +116,7 @@
   function openSheet(button, fullscreen = button.classList.contains('cozie-dock-entry')) {
     if (layer.classList.contains('is-open')) return;
     opener = button;
-    const rabbitToolbar = button.matches('.cozie-control-entry, [data-cozie-guide-notice]');
+    const rabbitToolbar = button.matches('.cozie-control-entry, [data-cozie-guide-notice], .pump-start-popup-chat');
     pendingLactationPlan = button.hasAttribute('data-cozie-lactation-plan');
     setSheetLayout(fullscreen || pendingLactationPlan, rabbitToolbar);
     background = [...shell.children, ...document.querySelectorAll('.cozie-scenarios, .demo-trigger-root')]
@@ -127,9 +127,10 @@
     shell.classList.add('cozie-sheet-open');
     if (sheet.classList.contains('cozie-sheet-history-open')) frame.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
-    pendingSession = button.classList.contains('cozie-control-entry') && state.running ? (state.air2ActiveSessionId || null) : null;
+    const controlEntry = button.matches('.cozie-control-entry, .pump-start-popup-chat');
+    pendingSession = controlEntry && state.running ? (state.air2ActiveSessionId || null) : null;
     pendingGuideEntry = button.dataset.cozieGuideNotice || '';
-    painSession = button.classList.contains('cozie-control-entry') && !pendingGuideEntry ? v3ProPainSession() : null;
+    painSession = controlEntry && !pendingGuideEntry ? v3ProPainSession() : null;
     if (painSession) pendingSession = painSession;
     sheet.classList.toggle('cozie-device-guide-sheet', pendingGuideEntry === 'device');
     hasPendingSession = true;

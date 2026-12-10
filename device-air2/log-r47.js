@@ -177,6 +177,7 @@
   }
 
   let voiceSession;
+  const voiceSilenceMs = 5000;
   const voiceInputFailed = '未识别到奶量，录入未成功。请重试。';
 
   function spokenNumber(value) {
@@ -300,13 +301,31 @@
     button.setAttribute('aria-pressed', 'true');
     recognition.lang = 'zh-CN';
     recognition.continuous = true;
+    recognition.interimResults = true;
     const current = () => voiceSession === voice && voice.sheet.isConnected;
+    const waitForSilence = () => {
+      clearTimeout(voice.timer);
+      voice.timer = setTimeout(() => {
+        if (current()) finishVoice(voice);
+      }, voiceSilenceMs);
+    };
     voice.timer = setTimeout(() => closeVoice('麦克风未就绪，请检查浏览器权限。'), 15000);
     recognition.onaudiostart = () => {
       if (!current() || voice.finishing) return;
+      voiceStatus(button, '再点一次、说「结束」，或停说 5 秒');
+      if (!voice.speaking) waitForSilence();
+    };
+    recognition.onspeechstart = () => {
+      if (!current() || voice.finishing) return;
+      voice.speaking = true;
+      voice.detectedSpeech = true;
       clearTimeout(voice.timer);
-      voiceStatus(button, '再点一次或说「结束」');
-      if (!voice.transcript.trim()) voice.timer = setTimeout(() => closeVoice(voiceInputFailed, true), 12000);
+    };
+    recognition.onspeechend = () => {
+      if (!current() || voice.finishing) return;
+      voice.speaking = false;
+      voice.detectedSpeech = true;
+      waitForSilence();
     };
     recognition.onresult = event => {
       if (!current()) return;
@@ -314,18 +333,18 @@
         const result = event.results[i];
         if (result.isFinal) voice.transcript += ' ' + result[0].transcript;
       }
-      if (!voice.finishing && voice.transcript.trim()) clearTimeout(voice.timer);
       if (/(?:结束(?:录音|录入)?|停止录音)[\s，。！？、,.!?]*$/.test(voice.transcript)) finishVoice(voice);
+      else if (!voice.finishing && !voice.detectedSpeech) waitForSilence();
     };
     recognition.onend = () => {
       if (!current()) return;
       voice.ended = true;
       if (voice.finishing) applyVoice(voice);
       else if (voice.transcript.trim()) {
-        clearTimeout(voice.timer);
+        if (voice.speaking) waitForSilence();
         button.setAttribute('aria-pressed', 'false');
         button.title = 'Apply recognized amounts';
-        voiceStatus(button, '录音已停止，点击应用奶量。');
+        voiceStatus(button, '录音已停止，即将应用奶量。');
       } else {
         closeVoice(voiceInputFailed, true);
       }

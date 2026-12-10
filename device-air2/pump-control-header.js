@@ -8,6 +8,46 @@ function pumpControlNotice() {
 const pumpRabbitEnterMs = 760;
 const pumpRabbitReturnMs = 600;
 
+function animatePumpStartPopupReturn(previous, header) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const popup = previous.querySelector('.pump-start-popup');
+  const rabbit = previous.querySelector('.pump-control-active-rabbit > img');
+  const popupBounds = popup.getBoundingClientRect();
+  const opacity = Number(getComputedStyle(popup).opacity);
+  const from = rabbit.getBoundingClientRect();
+  const ghost = popup.cloneNode(true);
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.querySelector('[id]').removeAttribute('id');
+  header.classList.add('pump-start-popup-returning');
+  previous.replaceWith(header);
+
+  const bounds = header.getBoundingClientRect();
+  const scale = bounds.width / header.offsetWidth;
+  const image = header.querySelector('.cozie-control-entry > img');
+  const to = image.getBoundingClientRect();
+  if (!scale || !to.width) return true;
+  Object.assign(ghost.style, {
+    position:'absolute', left:`${(popupBounds.left - bounds.left) / scale}px`,
+    top:`${(popupBounds.top - bounds.top) / scale}px`, width:`${popupBounds.width / scale}px`,
+    height:`${popupBounds.height / scale}px`, pointerEvents:'none',
+  });
+  header.append(ghost);
+  const fade = ghost.animate([{opacity}, {opacity:0, transform:'translateY(-4px)'}],
+    {duration:240, easing:'ease-out'});
+  fade.onfinish = () => ghost.remove();
+  header.querySelector('h1').animate([{opacity:0}, {opacity:1}], {delay:170, duration:230, fill:'backwards'});
+  const x = (from.left + from.width / 2 - to.left - to.width / 2) / scale;
+  const y = (from.top + from.height / 2 - to.top - to.height / 2) / scale;
+  const move = image.animate([{transform:`translate(${x}px,${y}px) scale(${from.width / to.width})`}, {transform:'none'}],
+    {duration:pumpRabbitReturnMs, easing:'cubic-bezier(.22,.72,.28,1)'});
+  move.onfinish = () => {
+    header.classList.remove('pump-start-popup-returning', 'pump-alert-returning');
+    header.removeAttribute('data-pump-rabbit-return-at');
+  };
+  return true;
+}
+
 function pumpControlHeader() {
   const notice = pumpControlNotice();
   const startWarning = notice?.kind === 'start-warning';
@@ -30,7 +70,7 @@ function pumpControlHeader() {
   const settingsIcon = '<img class="pump-header-settings-icon" src="./assets/pump-header-settings.svg" alt="">';
   const actions = notice ? `<button type="button" class="cozie-control-entry pump-control-active-rabbit pump-alert-rabbit"
       ${chatEntry}${pumpingStart || startWarning ? ' data-pump-start-notice' : ''}${guideNotice ? ` data-cozie-guide-notice="${deviceGuide ? 'device' : 'pump'}"` : ' aria-describedby="pump-reminder-copy"'} aria-label="${guideNotice ? 'Open Cozie AI and find the Getting Started Guide' : 'Open Cozie AI'}">
-      <img src="${deviceGuide || startWarning ? './assets/device-assistant/reminder-rabbit.png' : './assets/cozie-ip-neutral.png'}" alt="">
+      <img src="${deviceGuide || startWarning || pumpingStart ? './assets/device-assistant/reminder-rabbit.png' : './assets/cozie-ip-neutral.png'}" alt="">
     </button>` : `<div class="pump-control-header-actions">
       ${v4CozieEntry({glass:true})}
       <button type="button" data-open-pump-settings aria-label="Settings">${settingsIcon}</button>
@@ -40,6 +80,13 @@ function pumpControlHeader() {
     <img src="./assets/pump-start-warning.svg" alt="" width="14" height="14">
     <p id="pump-reminder-copy" role="status">${notice.text}</p>
     <button type="button" data-dismiss-pump-start-warning aria-label="Dismiss pumping warning">
+      <img src="./assets/pump-start-warning-close.svg" alt="" width="18" height="18">
+    </button>
+  </div>` : pumpingStart ? `<div class="pump-start-popup">
+    <button type="button" class="pump-start-popup-chat" ${chatEntry} data-pump-start-notice>
+      <span id="pump-reminder-copy" role="status">${notice.text}</span>
+    </button>
+    <button type="button" data-dismiss-pump-start-popup aria-label="Dismiss pumping reminder">
       <img src="./assets/pump-start-warning-close.svg" alt="" width="18" height="18">
     </button>
   </div>` : '<h1>Pump Control</h1>';
@@ -53,7 +100,10 @@ function pumpControlHeader() {
 }
 
 document.querySelector('#demo').addEventListener('click', event => {
-  if (!event.target.closest('[data-dismiss-pump-start-warning]') || state.controlNotice?.kind !== 'start-warning') return;
+  const button = event.target.closest('[data-dismiss-pump-start-warning], [data-dismiss-pump-start-popup]');
+  if (!button) return;
+  const kind = button.hasAttribute('data-dismiss-pump-start-popup') ? 'pumping-start' : 'start-warning';
+  if (state.controlNotice?.kind !== kind) return;
   state.controlNotice = null;
   v4View();
   document.querySelector('#demo .pump-control-header [data-cozie-sheet]')?.focus({preventScroll:true});

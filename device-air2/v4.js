@@ -134,8 +134,8 @@ function patchPumpNotice(page, modal) {
   if (state.page !== 'control' || modal) return false;
   const screen = root.querySelector(':scope > .v4-control');
   if (!screen || root.querySelector(':scope > .v4-overlay')) return false;
-  const animatedNotice = ':scope > :is(.c36-pumping-start, .c36-guide-skip)';
-  if (!page.includes('c36-pumping-start') && !page.includes('c36-guide-skip') && !screen.querySelector(animatedNotice)) return false;
+  const animatedNotice = ':scope > :is(.pump-control-header-start-notice, .pump-start-popup-returning, .c36-guide-skip)';
+  if (!page.includes('pump-control-header-start-notice') && !page.includes('c36-guide-skip') && !screen.querySelector(animatedNotice)) return false;
   const template = document.createElement('template');
   template.innerHTML = page;
   const next = template.content.firstElementChild;
@@ -160,7 +160,11 @@ function patchPumpNotice(page, modal) {
   for (const selector of [header, actions]) {
     const current = screen.querySelector(selector);
     const replacement = next.querySelector(selector);
-    if (current && replacement && !current.isEqualNode(replacement)) current.replaceWith(replacement);
+    if (!current || !replacement || current.isEqualNode(replacement)) continue;
+    if (current.matches('.pump-control-header-start-notice') && replacement.matches('.pump-alert-returning') &&
+        animatePumpStartPopupReturn(current, replacement)) continue;
+    if (current.matches('.pump-start-popup-returning') && replacement.matches('.pump-alert-returning')) continue;
+    current.replaceWith(replacement);
   }
   const currentNotice = screen.querySelector(':scope > .c36-notice');
   const nextNotice = next.querySelector(':scope > .c36-notice');
