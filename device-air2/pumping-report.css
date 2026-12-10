@@ -8,22 +8,27 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 #demo .air2-report-overlay * {box-sizing:border-box}
 .air2-report {
   --report-header-top:62px;
+  --report-scroll-top:48px;
   position:absolute;inset:0;
   background:#f9f7f5;overflow:hidden;
 }
 .air2-report button {border:0;font:inherit;cursor:pointer;color:inherit}
 .air2-report button:focus-visible {outline:2px solid #97002d;outline-offset:3px}
 .report-header {
-  position:absolute;inset:var(--report-header-top) 16px auto;height:44px;display:grid;
-  grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;color:#96838a;font-size:13px;
+  position:absolute;inset:var(--report-header-top) 16px auto;z-index:1;
+  display:flex;justify-content:space-between;pointer-events:none;
 }
 .report-header button {
   display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
   background:rgba(255,255,255,.66);box-shadow:0 4px 18px rgba(30,10,22,.055);
-  color:#240f1b;font-size:26px;line-height:1;
+  color:#240f1b;font-size:26px;line-height:1;pointer-events:auto;
 }
 .report-header img {width:24px;height:24px}
-.report-scroll {position:absolute;inset:calc(var(--report-header-top) + 44px) 0 0;overflow:auto;padding:14px 16px max(32px,env(safe-area-inset-bottom));overscroll-behavior:contain;scrollbar-width:none}
+.report-date {
+  display:grid;place-items:center;height:58px;padding-bottom:14px;
+  color:#96838a;font-size:13px;text-align:center;
+}
+.report-scroll {position:absolute;inset:var(--report-scroll-top) 0 0;overflow:auto;padding:calc(var(--report-header-top) - var(--report-scroll-top)) 16px max(32px,env(safe-area-inset-bottom));overscroll-behavior:contain;scrollbar-width:none}
 .report-pattern-card {background:#fff;border-radius:24px}
 .report-muted {color:#887b84}
 .report-dot {display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#97002d}

@@ -184,9 +184,13 @@
     const date=reportDate(r);
     const chart=r.model==='M5 Smart' ? null : svgChart(r);
     overlay.innerHTML=`<section class="air2-report" role="dialog" aria-modal="true" aria-label="Pumping report">
-      <header class="report-header"><button type="button" data-report="done" aria-label="Close report"><img src="./assets/pdcp-report-close-glyph.svg" alt=""></button>
-      <span>${date}</span><button type="button" data-report="export" aria-label="Export report image">↗</button></header>
-      <div class="report-scroll">${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
+      <header class="report-header">
+        <button type="button" data-report="done" aria-label="Close report"><img src="./assets/pdcp-report-close-glyph.svg" alt=""></button>
+        <button type="button" data-report="export" aria-label="Export report image">↗</button>
+      </header>
+      <div class="report-scroll">
+        <div class="report-date">${date}</div>
+        ${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
         <section class="report-entry r47-log" aria-label="Log pumping amount"><h2>Log Pumping Amount</h2>
           ${window.air2LogAmounts(state.milkL || 0, state.milkR || 0, false, singleSide(r))}
           <div class="report-entry-duration"><span>Duration</span><b>${clock(r.duration)}</b></div>
