@@ -1,5 +1,5 @@
 /* M5 uses the 402 × 874 control frames and the native Air 2 phone canvas. */
-#demo .m5-control:not(.has-c36-notice) {
+#demo .m5-control:is(:not(.has-c36-notice), :has(> .c36-pumping-start)) {
   background:#f9f7f5 url('./assets/pump-models/m5-control/background.svg') no-repeat center -565px / 850px 880px!important;
 }
 .m5-hardware {

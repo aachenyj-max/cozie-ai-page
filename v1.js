@@ -66,7 +66,7 @@ v1Ui.textContent = `
   [data-sheet] .v1-chat-topic { right:122px; }
   .v1-packing-chat .v1-progress::before { display:none; }
   .v1-packing-chat [data-name="Shell/Input bar"] { height:calc(52px + var(--composer-extra, 0px)); }
-  .v1-canvas[data-fullscreen-chat] > .v1-packing-chat .v1-conversation { bottom:calc(86px + var(--composer-extra, 0px)); }
+  .v1-canvas[data-fullscreen-chat] > .v1-packing-chat .v1-conversation { bottom:calc(134px + var(--composer-extra, 0px)); }
   .v1-packing-chat textarea.v1-composer-entry {
     box-sizing:border-box; inset-block:50% auto; transform:translateY(-50%);
     height:20px; padding:0; line-height:20px; resize:none;
@@ -200,6 +200,15 @@ v1Ui.textContent = `
   .v1-persistent-skills button { display:flex; flex:none; gap:6px; align-items:center; height:40px; padding:0 12px; border:0; border-radius:100px; background:white; color:#240f1b; font:400 14px/18px "Aeonik Soft Pro","Avenir Next",Arial,sans-serif; white-space:nowrap; cursor:pointer; }
   .v1-persistent-skills button:focus-visible { outline:2px solid #770523; outline-offset:-2px; }
   .v1-persistent-skills img { width:18px; height:18px; object-fit:contain; }
+  .v1-skill-strip .v1-skill-menu {
+    display:flex; flex:none; align-items:center; justify-content:center; width:40px; height:40px; padding:0;
+    border:1px solid white; border-radius:100px; background:white; backdrop-filter:blur(10px); cursor:pointer;
+  }
+  .v1-skill-strip .v1-skill-menu img { width:14px; height:14px; object-fit:cover; }
+  .v1-skill-strip .v1-skill-menu:focus-visible { outline:2px solid var(--cozie-brand); outline-offset:-2px; }
+  .v1-night-skills { right:16px; overflow-x:auto; scrollbar-width:none; }
+  .v1-skill-options { display:grid; margin-bottom:8px; }
+  .v1-panel .v1-skill-options button { justify-content:flex-start; }
   .v1-persistent-skills .v1-feature-guide-skill { border:1px solid white; backdrop-filter:blur(10px); letter-spacing:.28px; }
   .v1-persistent-skills .v1-feature-guide-spotlight {
     background:#fae2eb; color:#770523; border-color:#a94f68;
@@ -2241,9 +2250,20 @@ function v1Night(scene) {
     const example = v1Canvas.querySelector('[data-node-id="I1:4873;2348:40487"]');
     v1SetPdfLink(example,sourcePdfs.feeding,'Source ↗');
   }
-  for (const node of v1Canvas.querySelectorAll('p')) {
-    const key = v1QuickActionRoutes[node.textContent.trim()];
-    if (key) v1Clickable(node.parentElement, node.textContent.trim(), () => v1Go(key));
+  const skillStrip = [...v1Canvas.querySelectorAll('p')]
+    .find(node => node.textContent.trim() === 'Lactation Plan')?.parentElement.parentElement.parentElement;
+  if (skillStrip) {
+    const skills = [];
+    for (const chip of skillStrip.children) {
+      const label = chip.textContent.trim();
+      const route = v1QuickActionRoutes[label];
+      if (!route) continue;
+      const open = () => v1Go(route);
+      v1Clickable(chip,label,open);
+      skills.push([label,open]);
+    }
+    skillStrip.classList.add('v1-night-skills');
+    v1PrependSkillMenu(skillStrip,skills);
   }
   const target = [...v1Canvas.querySelectorAll('p')].find(p => /^Chat (with|about)/.test(p.textContent.trim()));
   if (target) v1Clickable(target,'Chat with Cozie',() => v1Legacy('chat'));
@@ -2262,6 +2282,41 @@ function v1OpenSkill(label) {
   };
   if (replies[label]) v1AddConversationTurn(label, {reply:replies[label]});
 }
+function v1PrependSkillMenu(strip, skills) {
+  const button = v1ConversationButton(undefined, () => {
+    const options = v1Buttons(skills.map(([label, open]) => [label, () => {
+      dismiss();
+      open();
+    }]));
+    options.className = 'v1-skill-options';
+    const panel = v1Dialog('Cozie skills',options);
+    const page = strip.closest('.v1-canvas').firstElementChild;
+    page.inert = true;
+    const dismiss = () => {
+      panel.remove();
+      page.inert = false;
+      button.focus();
+    };
+    panel.querySelector('.close').onclick = dismiss;
+    panel.onclick = event => { if (event.target === panel) dismiss(); };
+    panel.onkeydown = event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dismiss();
+      }
+    };
+  }, 'v1-skill-menu');
+  button.dataset.nodeId = '14:14699';
+  button.setAttribute('aria-label','Browse skills');
+  button.setAttribute('aria-haspopup','dialog');
+  const icon = v1Element('img');
+  icon.src = v1Asset('assets/cozie-skill-menu.png');
+  icon.alt = '';
+  icon.draggable = false;
+  button.append(icon);
+  strip.classList.add('v1-skill-strip');
+  strip.prepend(button);
+}
 function v1PersistentSkills() {
   const bar = v1Canvas.querySelector('[data-name="Shell/Input bar"]');
   if (!bar || !bar.querySelector('.v1-composer-entry')) return;
@@ -2272,17 +2327,20 @@ function v1PersistentSkills() {
     ? ['Feature guide','assets/quick-feature-guide.png']
     : v1DeviceGuideEntry ? ['Quick start guide','assets/quick-start-guide.png'] : ['Lactation Plan','assets/v1/quick-lactation.svg'];
   const skills = [firstSkill, ['BB Sleep Forecast','assets/v1/quick-sleep.svg'], ['Smart Log','assets/v1/quick-log.svg']];
+  const menuSkills = [];
   for (const [label, icon] of skills) {
     const isFeatureGuide = label === 'Feature guide';
     const isQuickStartGuide = label === 'Quick start guide';
-    const button = v1ConversationButton(undefined, () => {
+    const open = () => {
       if (isQuickStartGuide) {
         window.parent.postMessage('cozie-open-device-quick-guide', location.protocol === 'file:' ? '*' : location.origin);
         return;
       }
       if (!isFeatureGuide) return v1OpenSkill(label);
       window.parent.postMessage('cozie-open-getting-started-guide', location.protocol === 'file:' ? '*' : location.origin);
-    });
+    };
+    const button = v1ConversationButton(undefined,open);
+    menuSkills.push([label,open]);
     if (isFeatureGuide) {
       button.classList.add('v1-feature-guide-skill');
       if (v1InReportDemo) button.classList.add('v1-feature-guide-spotlight');
@@ -2296,6 +2354,7 @@ function v1PersistentSkills() {
     button.append(image,document.createTextNode(label));
     strip.append(button);
   }
+  v1PrependSkillMenu(strip,menuSkills);
   bar.append(strip);
 }
 function v1AnswerQuickActions() {
@@ -2583,6 +2642,7 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
     v1Canvas.firstElementChild.classList.add('v1-packing-chat');
     v1Chat();
     v1Composer();
+    v1PersistentSkills();
     return;
   }
   v1BindTabBar();

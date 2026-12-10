@@ -80,6 +80,18 @@
     });
   };
 
+  window.air2DragLogAmount = function (vessel, value) {
+    const amount = Math.max(0, Math.min(capacityOz(), value));
+    const rounded = Math.round(amount * 10) / 10;
+    const key = vessel.dataset.r47Vessel === 'l' ? 'milkL' : 'milkR';
+    window.air2PaintLogVessel(vessel, amount);
+    if (state[key] === rounded) return;
+    state[key] = rounded;
+    const label = vessel.parentNode.querySelector('.v4-amount-number');
+    if (label?.firstChild) label.firstChild.nodeValue = rounded.toFixed(1);
+    document.dispatchEvent(new Event('air2-amount-change'));
+  };
+
   function durationLabel(total) {
     var minutes = Math.floor(total / 60);
     var seconds = total % 60;
@@ -127,7 +139,6 @@
     updateWheel(wheel, value);
   }
 
-  const SpeechRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
   let voiceSession;
 
   function spokenAmounts(transcript) {
@@ -193,6 +204,7 @@
   }
 
   function startVoice(button) {
+    const SpeechRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognizer) {
       voiceStatus(button, '当前浏览器不支持语音识别，请拖动调整奶量。');
       return;
@@ -338,31 +350,19 @@
 /* R49: direct pointer drag keeps the handle at the true milk surface. */
 (function () {
   var drag;
-  function cap() { return typeof window.air2CapacityOz === "function" ? window.air2CapacityOz() : 180 / 29.5735; }
-  function clamp(value) { return Math.round(Math.max(0, Math.min(cap(), value)) * 10) / 10; }
-  function sync(vessel, amount) {
-    window.air2PaintLogVessel(vessel, amount);
-    var label = vessel.parentNode.querySelector(".v4-amount-number");
-    if (label) label.innerHTML = amount.toFixed(1) + "<small>oz</small>";
-  }
   document.addEventListener("pointerdown", function (event) {
     var vessel = event.target.closest("[data-r47-vessel]");
     if (drag || event.button !== 0 || !vessel) return;
     event.preventDefault(); event.stopImmediatePropagation();
     var key = vessel.dataset.r47Vessel === "l" ? "milkL" : "milkR";
-    drag = { vessel, key, id: event.pointerId, y: event.clientY, start: Number(state[key]) || 0,
+    drag = { vessel, id: event.pointerId, y: event.clientY, start: Number(state[key]) || 0,
       range: vessel.querySelector(".r37-log-base").getBoundingClientRect().height || 149 };
     vessel.setPointerCapture(event.pointerId);
   }, true);
   document.addEventListener("pointermove", function (event) {
     if (!drag || event.pointerId !== drag.id) return;
     event.preventDefault();
-    if (event.clientY === drag.y && state[drag.key] === drag.start) return;
-    var amount = clamp(drag.start - (event.clientY - drag.y) / drag.range * cap());
-    if (state[drag.key] === amount) return;
-    state[drag.key] = amount;
-    sync(drag.vessel, amount);
-    document.dispatchEvent(new Event("air2-amount-change"));
+    window.air2DragLogAmount(drag.vessel, drag.start - (event.clientY - drag.y) / drag.range * window.air2CapacityOz());
   }, true);
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     document.addEventListener(type, function (event) {

@@ -101,10 +101,7 @@
   function finishSkipNotice(notice) {
     if (state.controlNotice !== notice || notice?.kind !== 'guide-skip') return;
     state.controlNotice = null;
-    if (state.page === 'control') {
-      state.guideNoticeEndedAt = Date.now();
-      v4View();
-    }
+    if (state.page === 'control') v4View();
   }
   function showSkipNotice(entry = 'pump') {
     var now = Date.now();

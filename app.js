@@ -40,7 +40,7 @@ function esc(value = '') {
 }
 function icon(name, css = '') {
   const file = name === 'home-active' ? 'v1/973b9021dc204deb1917a275.svg' :
-    ['avatar', 'mascot', 'mascot-neutral'].includes(name) ? name + '.png' : name + '.svg';
+    ['avatar', 'mascot', 'mascot-neutral', 'cozie-skill-menu'].includes(name) ? name + '.png' : name + '.svg';
   return '<img class="icon ' + css + '" src="assets/' + file + '" alt="" draggable="false">';
 }
 function action(name, label, asset, css = 'round', attr = '') {
@@ -91,9 +91,11 @@ function closeSheet() {
     location.hash = state.calendarReturn || state.checklistReturn;
     return;
   }
+  const returningFromSkills = state.sheet?.type === 'skills';
   state.sheet = null;
   render();
-  focusReturn?.isConnected && focusReturn.focus();
+  const target = returningFromSkills ? app.querySelector('.skill-menu') : focusReturn;
+  if (target?.isConnected) target.focus();
   focusReturn = null;
 }
 function toast(message) {
@@ -162,15 +164,20 @@ function tabBar(selected = 'ai') {
     icon(asset + (key === selected ? '-active' : '')) + '<span>' + name + '</span></button>').join('') + '</nav><a href="#v1/cozie" class="cozie-tab" aria-label="Cozie AI" ' +
     (selected === 'ai' ? 'aria-current="page"' : '') + '><img alt="" src="assets/v1/8e99f3c102981aa7022d742e.png"></a></div>';
 }
-function quickActions() {
+function chatSkills() {
   const actions = [
     ['lactation', 'Lactation Plan', 'lactation'], ['log', 'Smart Log', 'log'],
     ['sleep', 'BB Sleep Forecast', 'sleep'], ['coming', 'Voice Log', 'wave'],
   ];
   if (state.entry || state.multimodal) [actions[1], actions[2]] = [actions[2], actions[1]];
   else if (thread()?.messages.some(item => item.plan === 'lactation')) [actions[1], actions[3]] = [actions[3], actions[1]];
-  return '<div class="quick-actions" aria-label="Quick actions">' + actions.map(([key, title, asset]) =>
-    '<button class="chip" data-action="' + key + '">' + icon(asset) + title + '</button>').join('') + '</div>';
+  return actions;
+}
+function quickActions() {
+  return '<div class="quick-actions" role="group" aria-label="Cozie skills">' +
+    action('skills', 'Browse skills', 'cozie-skill-menu', 'chip skill-menu', 'aria-haspopup="dialog" data-node-id="14:14699"') +
+    chatSkills().map(([key, title, asset]) =>
+      '<button type="button" class="chip" data-action="' + key + '">' + icon(asset) + title + '</button>').join('') + '</div>';
 }
 function timers() {
   return data.records.filter(record => record.started && !record.deleted).map(record =>
@@ -456,6 +463,9 @@ function confirmation(sheet, title, message, label) {
 }
 function sheetContent(sheet) {
   switch (sheet.type) {
+    case 'skills': return { title: 'Cozie skills', body: '<div class="sheet-list">' +
+      chatSkills().map(([key, title]) => button('pick-skill', title, '', 'data-value="' + key + '"')).join('') +
+      '</div>', css: 'bottom-sheet' };
     case 'message-menu': return { title: 'Message', body: '<div class="sheet-list">' +
       button('copy', 'Copy', '', 'data-value="' + sheet.id + '"') + button('modify', 'Modify', '', 'data-value="' + sheet.id + '"') + '</div>', css: 'compact' };
     case 'history': return { title: 'History', body: historySheet(), css: 'history-sheet' };
@@ -906,6 +916,10 @@ function handleAction(actionName, value, element) {
       }
       save(); return closeSheet();
     case 'suggest': return sendMessage(value);
+    case 'skills': return showSheet('skills');
+    case 'pick-skill':
+      closeSheet();
+      return handleAction(value);
     case 'lactation': case 'sleep': return planOffer(actionName);
     case 'coming': return toast('Voice Log is coming soon.');
     case 'log':

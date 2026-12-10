@@ -6,10 +6,25 @@
   const homePreview = scenario === 'home-preview';
   const deviceSetup = scenario === 'device-setup';
   const pumping = scenario === 'pumping';
+  const pumpingReport = scenario === 'pumping-report';
   const find = selector => document.querySelector(selector);
   let playback = 0;
   let initialized = false;
   let awaitingGuide = false;
+
+  if (pumpingReport) {
+    // Feed a scripted recognition result through the real voice entry UI.
+    window.SpeechRecognition = class {
+      start() { this.onaudiostart?.(); }
+      stop() {
+        const result = [{transcript:'左边 3.4 盎司，右边 4.4 盎司'}];
+        result.isFinal = true;
+        this.onresult?.({resultIndex:0, results:[result]});
+        this.onend?.();
+      }
+      abort() {}
+    };
+  }
 
   const style = document.createElement('style');
   style.textContent = `
@@ -25,6 +40,11 @@
       from { scale:.55; opacity:.9; }
       55% { scale:1.08; opacity:1; }
       to { scale:1.4; opacity:0; }
+    }
+    .report-demo-drag {
+      position:fixed; z-index:20000; top:0; left:0; width:26px; height:26px;
+      margin:-13px; border:2px solid white; border-radius:50%;
+      background:#9f385bcc; box-shadow:0 0 0 4px #9f385b48; pointer-events:none;
     }
     #demo .beginner-guide [data-guide-skip].report-skip-target {
       background:#fbe7ee; color:#770523; border-color:#ae5873;
@@ -82,6 +102,7 @@
   }
 
   function showInitialState() {
+    if (pumpingReport) return;
     if (homePreview) {
       find('.da-selection-back')?.click();
       find('.d4-add[aria-expanded="true"]')?.click();
@@ -102,24 +123,24 @@
     setTimeout(() => pulse.remove(), 480);
   }
 
-  function tap(selector) {
+  function tap(selector, animate = true) {
     const button = find(selector);
     if (!button) throw new Error('Missing demo control: ' + selector);
-    showTap(button);
+    if (animate) showTap(button);
     button.click();
   }
 
-  function reopenFromCozie(schedule, entry) {
+  function reopenFromCozie(schedule, entry, jumpToGuide = false) {
     const rabbit = find(`.pump-control-header [data-cozie-guide-notice="${entry}"]`);
     if (!rabbit) throw new Error('Cozie notice button not found');
-    showTap(rabbit);
+    if (!jumpToGuide) showTap(rabbit);
     rabbit.click();
-    post('report-demo-step', deviceSetup ? 3 : 2);
+    if (!jumpToGuide) post('report-demo-step', deviceSetup ? 3 : 2);
     schedule(1250, () => {
       find('.cozie-sheet-layer.is-open .cozie-sheet-frame')?.contentWindow.postMessage({type:'report-demo-locate-guide'}, postOrigin);
     });
-    schedule(6100, () => camera());
-    schedule(6900, () => {
+    schedule(jumpToGuide ? 1850 : 6100, () => camera());
+    schedule(jumpToGuide ? 2350 : 6900, () => {
       const frame = find('.cozie-sheet-layer.is-open .cozie-sheet-frame');
       if (!frame) throw new Error('Cozie sheet did not open');
       awaitingGuide = true;
@@ -130,7 +151,7 @@
     });
   }
 
-  function playDeviceSetup(schedule) {
+  function playDeviceSetup(schedule, from) {
     function zoomTap(delay, selector, target, zoom, next) {
       schedule(delay, () => {
         const element = find(target);
@@ -144,12 +165,32 @@
       });
     }
 
-    zoomTap(900, '.da-discovery [data-da="connect"]', '.da-discovery', 1.14);
-    schedule(3300, () => tap('[data-da="connected"]'));
-    zoomTap(5700, '[data-da="welcome"]', '.da-quick-guide', 1.22, () => post('report-demo-step', 1));
-    schedule(8350, () => tap('.da-actions [data-da="detail"]'));
-    schedule(10150, () => tap('[data-da="last"]'));
-    zoomTap(11900, '.da-toolbar [data-da="skip"]', '.da-toolbar [data-da="skip"]', 1.25, () => {
+    if (from > 0) {
+      tap('.da-discovery [data-da="connect"]', false);
+      tap('[data-da="connected"]', false);
+    }
+    if (from > 1) {
+      tap('[data-da="welcome"]', false);
+      tap('.da-actions [data-da="detail"]', false);
+      tap('[data-da="last"]', false);
+    }
+    if (from > 2) {
+      tap('.da-toolbar [data-da="skip"]', false);
+      schedule(500, () => reopenFromCozie(schedule, 'device', from === 4));
+      return;
+    }
+
+    const offset = [0, 5200, 11400][from];
+    if (from === 0) {
+      zoomTap(900, '.da-discovery [data-da="connect"]', '.da-discovery', 1.14);
+      schedule(3300, () => tap('[data-da="connected"]'));
+    }
+    if (from <= 1) {
+      zoomTap(5700 - offset, '[data-da="welcome"]', '.da-quick-guide', 1.22, () => post('report-demo-step', 1));
+      schedule(8350 - offset, () => tap('.da-actions [data-da="detail"]'));
+      schedule(10150 - offset, () => tap('[data-da="last"]'));
+    }
+    zoomTap(11900 - offset, '.da-toolbar [data-da="skip"]', '.da-toolbar [data-da="skip"]', 1.25, () => {
       post('report-demo-step', 2);
       schedule(1150, () => {
         const rabbit = find('.pump-control-header [data-cozie-guide-notice="device"]');
@@ -189,7 +230,7 @@
     requestAnimationFrame(tick);
   }
 
-  function playPumping(schedule) {
+  function playPumping(schedule, from) {
     function showWarning(trigger, step) {
       if (!window.Air2DemoTriggers.trigger(trigger)) {
         throw new Error('Could not play pumping trigger: ' + trigger);
@@ -197,45 +238,183 @@
       post('report-demo-step', step);
     }
 
-    schedule(800, () => tap('#demo [data-v4="start"]'));
-    schedule(6200, () => showWarning('start-low-battery', 1));
-    schedule(11600, () => {
-      fastForwardPumpingClock(() => schedule(0, () => {
-        showWarning('start-over-30-minutes', 2);
-        schedule(5400, () => post('report-demo-step', 3));
-      }));
+    function warnOverThirtyMinutes() {
+      showWarning('start-over-30-minutes', 2);
+      schedule(5400, () => post('report-demo-step', 3));
+    }
+
+    if (from === 0) {
+      post('report-demo-step', 0);
+      schedule(800, () => tap('#demo [data-v4="start"]'));
+    } else {
+      tap('#demo [data-v4="start"]', false);
+    }
+    if (from <= 1) {
+      const offset = from === 1 ? 5700 : 0;
+      schedule(6200 - offset, () => showWarning('start-low-battery', 1));
+      schedule(11600 - offset, () => fastForwardPumpingClock(() => schedule(0, warnOverThirtyMinutes)));
+      return;
+    }
+    state.timer = from === 3 ? 30 * 60 + 1 : 30 * 60 - 1;
+    window.v4View();
+    schedule(450, () => {
+      if (from === 2) warnOverThirtyMinutes();
+      else {
+        if (!window.Air2DemoTriggers.trigger('start-over-30-minutes')) {
+          throw new Error('Could not play pumping dismissal');
+        }
+        post('report-demo-step', 3);
+        schedule(650, () => tap('[data-dismiss-pump-start-warning]'));
+      }
     });
   }
 
-  function playHomePreview(schedule) {
-    schedule(1100, () => {
-      const home = find('#cozie-v1')?.shadowRoot;
-      const reminders = home?.querySelector('.postpartum-reminders');
-      if (!reminders) throw new Error('Reminders card not found');
-      focusOn(reminders, 1.08);
-      post('report-demo-step', 0);
+  function showPumpingReport() {
+    find('.report-header [data-report="done"]')?.click();
+    window.Air2PumpModels.select('air-2');
+    Object.assign(state, {
+      page:'control', modal:null, timer:0, running:true, paused:false,
+      milkL:0, milkR:0, mode:'stimulation', auto:false, selectedProgram:null,
+      stoppedSides:{l:false, r:false}, controlNotice:null, levelL:2, levelR:2,
+      air2ActiveSessionId:'report-demo-sample', logOriginPage:null
     });
-    schedule(3000, () => {
+    const report = window.Air2Report;
+    const duration = 18 * 60 + 38;
+    const flow = [0,.04,.92,1.20,.94,1.03,.73,.63,.56,.49,.45,.38,.34,.29,.24,.19,.15,.09,.04,.07,.16,.41,.23,.13,.39,.22,.61,.37,.15,.27,.13,.08,.05,.03,.01,0];
+    const total = flow.reduce((sum, value) => sum + value, 0);
+    let volume = 0;
+    report.start(state);
+    flow.forEach((value, index) => {
+      state.timer = Math.round(index * duration / (flow.length - 1));
+      volume += value;
+      state.milkL = 3.4 * volume / total;
+      state.milkR = 4.4 * volume / total;
+      if (index === 2 || index === 21) report.letdown(state);
+      report.sample(state, true);
+      if (index === 7 || index === 30) report.endLetdown(state, 'phase');
+      if (index === 6 || index === 23) {
+        state.mode = index === 6 ? 'expression' : 'mixed';
+        state.levelL = state.levelR = index === 6 ? 4 : 3;
+        report.sample(state);
+      }
+    });
+    Object.assign(state, {running:false, modal:'log'});
+    window.v4View();
+  }
+
+  function playPumpingReport(schedule, from) {
+    const scroll = selector => {
+      const target = find(selector);
+      if (!target) throw new Error('Missing pumping report section: ' + selector);
+      const pane = target.closest('.report-scroll');
+      pane.scrollTo({
+        top:pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 14,
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+    };
+    showPumpingReport();
+    const offset = [0, 2150, 5650, 9350, 14750][from];
+    const step = (index, delay, action) => {
+      if (index < from) return;
+      schedule(delay - offset, () => {
+        action?.();
+        post('report-demo-step', index);
+      });
+    };
+    step(0, 0);
+    step(1, 2600, () => {
+      animatePumpingAmount();
+    });
+    step(2, 6100, () => {
+      tap('.air2-report .r47-voice-icon');
+    });
+    if (from <= 2) schedule(8100 - offset, () => tap('.air2-report .r47-voice-icon'));
+    step(3, 9800, () => {
+      scroll('.report-pattern-title');
+    });
+    if (from <= 3) schedule(11600 - offset, () => {
+      tap('.report-letdowns > summary');
+      scroll('.report-letdowns');
+    });
+    step(4, 15200, () => {
+      if (from === 4) tap('.report-letdowns > summary', false);
+      scroll('.report-stages-title');
+    });
+  }
+
+  function animatePumpingAmount() {
+    const vessel = find('.air2-report [data-r47-vessel="l"]');
+    if (!vessel) throw new Error('Missing left milk amount control');
+    const setAmount = value => window.air2DragLogAmount(vessel, value);
+    const target = 4.6;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAmount(target);
+      return;
+    }
+    const run = playback;
+    const startAmount = state.milkL;
+    const capacity = window.air2CapacityOz();
+    const handle = vessel.querySelector('[data-r47-milk]').getBoundingClientRect();
+    const height = vessel.querySelector('.r37-log-base').getBoundingClientRect().height;
+    const x = handle.left + handle.width / 2;
+    const y = handle.top + handle.height / 2;
+    const marker = document.createElement('span');
+    marker.className = 'report-demo-drag';
+    marker.setAttribute('aria-hidden', 'true');
+    document.body.append(marker);
+    const startedAt = performance.now();
+    function frame(now) {
+      if (run !== playback || !vessel.isConnected) {
+        marker.remove();
+        return;
+      }
+      const progress = Math.min(1, (now - startedAt) / 1050);
+      const eased = progress * progress * (3 - 2 * progress);
+      const delta = (target - startAmount) * eased;
+      marker.style.transform = `translate3d(${x}px,${y - delta / capacity * height}px,0)`;
+      setAmount(startAmount + delta);
+      if (progress < 1) requestAnimationFrame(frame);
+      else marker.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function playHomePreview(schedule, from) {
+    function openDevice(animate) {
       const start = find('#cozie-v1')?.shadowRoot?.querySelector('[data-home-action="reminder-0"]');
       if (!start) throw new Error('Add device reminder not found');
-      showTap(start);
+      if (animate) showTap(start);
       start.click();
       camera();
-    });
-    schedule(3900, () => {
+    }
+
+    if (from === 0) {
+      schedule(1100, () => {
+        const home = find('#cozie-v1')?.shadowRoot;
+        const reminders = home?.querySelector('.postpartum-reminders');
+        if (!reminders) throw new Error('Reminders card not found');
+        focusOn(reminders, 1.08);
+        post('report-demo-step', 0);
+      });
+      schedule(3000, () => openDevice(true));
+    } else {
+      openDevice(false);
+    }
+    const offset = from === 1 ? 3250 : 0;
+    schedule(3900 - offset, () => {
       const add = find('.d4-add');
       if (!add) throw new Error('Device menu button not found');
       focusOn(add, 1.22);
+      post('report-demo-step', 1);
     });
-    schedule(4550, () => tap('.d4-add'));
-    schedule(5550, () => {
+    schedule(4550 - offset, () => tap('.d4-add'));
+    schedule(5550 - offset, () => {
       tap('[data-d4-menu="add"]');
       camera();
-      post('report-demo-step', 1);
     });
   }
 
-  function play() {
+  function play(from = 0) {
     const run = ++playback;
     awaitingGuide = false;
     const schedule = (delay, action) => setTimeout(() => {
@@ -246,23 +425,36 @@
         console.error(error);
       }
     }, delay);
+    document.querySelectorAll('.report-demo-tap, .report-demo-drag').forEach(marker => marker.remove());
     camera();
     showInitialState();
-    if (homePreview) {
-      post('report-demo-step', -1);
-      schedule(0, () => playHomePreview(schedule));
+    if (pumpingReport) {
+      schedule(0, () => playPumpingReport(schedule, from));
       return;
     }
-    post('report-demo-step', 0);
+    if (homePreview) {
+      post('report-demo-step', -1);
+      schedule(0, () => playHomePreview(schedule, from));
+      return;
+    }
     if (pumping) {
-      playPumping(schedule);
+      schedule(0, () => playPumping(schedule, from));
       return;
     }
     if (deviceSetup) {
-      playDeviceSetup(schedule);
+      if (from === 0) post('report-demo-step', 0);
+      schedule(0, () => playDeviceSetup(schedule, from));
       return;
     }
-    schedule(3300, () => {
+    if (from >= 2) {
+      requestAnimationFrame(() => schedule(0, () => {
+        tap('[data-guide-skip]', false);
+        schedule(500, () => reopenFromCozie(schedule, 'pump', from === 3));
+      }));
+      return;
+    }
+    if (from === 0) post('report-demo-step', 0);
+    schedule(from === 1 ? 400 : 3300, () => {
       const skip = find('[data-guide-skip]');
       if (!skip) throw new Error('Skip button not found');
       const guide = skip.closest('.beginner-guide');
@@ -313,7 +505,7 @@
       initialized = true;
       post('report-demo-ready');
     }
-    if (event.data?.type === 'report-demo-play') play();
+    if (event.data?.type === 'report-demo-play') play(event.data.step);
     if (event.data?.type === 'report-demo-stop') {
       playback++;
       awaitingGuide = false;

@@ -260,10 +260,6 @@
   text-align: center;
 }
 
-#demo .v4-control:not(.has-c36-notice)::before {
-  display: none !important;
-}
-
 @keyframes air2-toast-center-in {
   from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
   to { opacity: 1; transform: translate(-50%, -50%); }
@@ -292,8 +288,10 @@
 #demo .v4-control.has-c36-notice::before {
   display: none !important;
 }
-#demo .v4-control.has-c36-notice.air2-warm-notice::before {
+#demo .v4-control:is(.has-c36-notice.air2-warm-notice, :not(.has-c36-notice))::before {
   display: block !important;
+  content: "";
+  position: absolute;
   top: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
@@ -308,9 +306,18 @@
   background-size: 100% calc(100% + 100px) !important;
   clip-path: none !important;
   border-radius: 0 !important;
-  opacity: 1 !important;
+  opacity: var(--pump-notice-backdrop-opacity, 1) !important;
   animation: none !important;
   pointer-events: none !important;
+}
+#demo .v4-control:not(.has-c36-notice)::before {
+  --pump-notice-backdrop-opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #demo .v4-control:is(:has(> .c36-pumping-start), :not(.has-c36-notice))::before {
+    transition: opacity 440ms ease-in-out;
+  }
 }
 #demo .v4-control.has-c36-notice.air2-warm-notice .c36-notice {
   top: 116px !important;

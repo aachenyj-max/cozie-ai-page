@@ -130,14 +130,61 @@ function v4Fit() {
 function v4Confirm(){return `<div class="v4-overlay v4-centered-overlay"><section class="v4-confirm"><h2>Switch to Program?</h2><p>The timer will reset.</p><button data-v4="confirm">Confirm Switch</button><button data-v4="cancel">Not Now</button></section></div>`;}
 function v4Log(){const l=state.milkL||7.1,r=state.milkR||7.1;return `<div class="v4-overlay"><section class="v4-log"><button class="v4-circle close" data-v4="control">×</button><h1>Log Pumping Amount</h1><p class="v4-log-date">Apr 1, 9:41 AM</p><div class="v4-amounts"><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="l">⌃<br>⌄</button></div><p class="v4-amount-number">${l.toFixed(1)}<small>oz</small></p></div><div class="v4-measure"><b>10 oz</b>${'<i></i>'.repeat(10)}<b>0</b></div><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="r">⌃<br>⌄</button></div><p class="v4-amount-number">${r.toFixed(1)}<small>oz</small></p></div></div><button class="v4-duration"><span>Duration</span><b>20 min　⌄</b></button><button class="v4-start v4-save" data-v4="save">Save</button></section></div>`;}
 function v4Logged(){return `<div class="v4-overlay"><section class="v4-logged"><img src="./assets/figma-v2/bunny-a.png" alt=""><h1>Logged</h1><p>Today's data has been updated.<br>Every little change means the baby is quietly growing.</p><i class="v4-home-indicator"></i></section></div>`;}
+function patchPumpingStart(page, modal) {
+  if (state.page !== 'control' || modal || !state.running) return false;
+  const screen = root.querySelector(':scope > .v4-control');
+  if (!screen || root.querySelector(':scope > .v4-overlay')) return false;
+  if (!page.includes('c36-pumping-start') && !screen.querySelector(':scope > .c36-pumping-start')) return false;
+  const template = document.createElement('template');
+  template.innerHTML = page;
+  const next = template.content.firstElementChild;
+  if (!next?.matches('.v4-control') ||
+      ['v3-pro-control', 'm5-control'].some(model => screen.classList.contains(model) !== next.classList.contains(model))) return false;
+
+  const controls = screen.querySelector(':scope > main');
+  const nextControls = next.querySelector(':scope > main');
+  const actions = ':scope > :is(.v4-start, .v4-actions)';
+  const header = ':scope > .pump-control-header';
+  if (!controls || !nextControls || !screen.querySelector(actions) || !next.querySelector(actions)) return false;
+  const currentCards = [...controls.children];
+  const nextCards = [...nextControls.children];
+  if (currentCards.length !== nextCards.length) return false;
+
+  screen.classList.add('pump-start-transition');
+  screen.classList.toggle('expression', next.classList.contains('expression'));
+  for (const selector of [header, actions]) {
+    const current = screen.querySelector(selector);
+    const replacement = next.querySelector(selector);
+    if (current && replacement && !current.isEqualNode(replacement)) current.replaceWith(replacement);
+  }
+  const currentNotice = screen.querySelector(':scope > .c36-notice');
+  const nextNotice = next.querySelector(':scope > .c36-notice');
+  if (currentNotice && nextNotice) {
+    if (currentNotice.dataset.notice !== nextNotice.dataset.notice) currentNotice.replaceWith(nextNotice);
+  } else if (currentNotice) {
+    currentNotice.remove();
+  } else if (nextNotice) {
+    (screen.querySelector(':scope > .v3-pro-console') || screen.querySelector(header)).after(nextNotice);
+  }
+  screen.classList.toggle('has-c36-notice', !!nextNotice);
+  // Keep the scroll container and unchanged cards mounted during startup.
+  currentCards.forEach((card, index) => {
+    if (!card.isEqualNode(nextCards[index])) card.replaceWith(nextCards[index]);
+  });
+  window.air2UpdateMeasurements?.(screen);
+  return true;
+}
+
 function v4View(){
+  if (state.page === 'settings' && !state.modal && root.querySelector(':scope > .pump-settings-page')) return;
   const previousList = root.querySelector(':scope > .rr-list-layer:not(.rr-list-leaving)');
   const listUnderlay = previousList?.querySelector('.rr-list-underlay > :first-child') ||
     root.querySelector(':scope > .v4-control, :scope > .v4-home');
   const previousScroll = previousList?.querySelector('.rr-list-content');
   const listScroll = previousScroll?.scrollTop ?? Number(previousList?.dataset.listScroll || 0);
-  const page=state.page==='device'?v4Device():state.page==='home'?v4Home():state.page==='list'?v4List():v4Control();
+  const page=state.page==='device'?v4Device():state.page==='home'?v4Home():state.page==='list'?v4List():state.page==='settings'?v4PumpSettings():v4Control();
   const modal=state.modal==='fit'?v4Fit():state.modal==='confirm'?v4Confirm():state.modal==='log'?v4Log():state.modal==='logged'?v4Logged():'';
+  if (patchPumpingStart(page, modal)) return;
   root.innerHTML=page+modal;
   const listLayer = root.querySelector(':scope > .rr-list-layer');
   if (listLayer) {

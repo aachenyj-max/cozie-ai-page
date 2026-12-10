@@ -14,7 +14,7 @@
   const sparkle = '<img class="report-ai-sparkle" src="./assets/report-sparkle-figma.svg" alt="">';
   const info = (label, description) => `<details class="report-heading-info"><summary aria-label="About ${label}"><img src="./assets/report-info-figma.svg" alt=""></summary><div role="note">${description}</div></details>`;
   const rhythmHoldMs = 2000;
-  let trace, pending, report, overlay, edit = false, exporting = false;
+  let trace, pending, report, overlay, exporting = false;
   let rhythmHold;
 
   function readings(s) {
@@ -124,11 +124,6 @@
       sides:metrics, pumpedSides, letdowns, original:milk, valid:milk.l+milk.r>0 || elapsed>300};
   }
   function total(r) { return r.sides.l.volume+r.sides.r.volume; }
-  function percentage(r, k) {
-    if (!total(r)) return null;
-    const left=Math.round(r.sides.l.volume/total(r)*100);
-    return k==='l' ? left : 100-left;
-  }
   const chartPadding={l:34,r:12,t:18,b:26};
   const eventStatus=event=>event.reason==='session'?'Session ended':event.reason==='phase'?'Phase changed':'';
   const eventRange=event=>clock(event.start)+'–'+clock(event.end);
@@ -152,24 +147,6 @@
     return {markup,height,plotHeight};
   }
 
-  function summary(r) {
-    return `<section class="report-total-card">
-      <div class="report-muted">Total milk</div>
-      <div class="report-total-row"><strong>${amount(total(r))} <small>oz</small></strong>
-        <button type="button" data-report="edit" class="report-edit-button" aria-label="Edit session"><img src="./assets/figma-review-r2/lactation-edit.svg" alt=""></button></div>
-      <div class="report-duration">Session duration <b>${clock(r.duration)}</b></div>
-      <div class="report-sides">${reportSides(r).map(k=>{
-        const share=percentage(r,k);
-        return `<div class="report-side ${k}">
-          <div class="report-side-ring" style="--share:${share??0}">
-            <span class="report-side-center">
-              <span aria-label="${sideLabel(k)}">${k.toUpperCase()}</span><small>${share===null?'—':share+'%'}</small></span>
-          </div>
-          <strong>${amount(r.sides[k].volume)} <small>oz</small></strong>
-        </div>`;
-      }).join('')}</div>
-    </section>`;
-  }
   const eventRows=[
     ['Average flow','oz/min','average'], ['Peak flow','oz/min','peak'], ['Milk','oz','volume']
   ];
@@ -201,104 +178,6 @@
   function reportDate(r) {
     return new Date(r.startedAt).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   }
-  function durationWheel(name, max, value, unit) {
-    const selected = Math.min(max, value);
-    return `<div class="report-edit-wheel-column">
-      <input type="hidden" name="${name}" value="${selected}">
-      <div class="report-edit-wheel" data-wheel="${name}" role="spinbutton" tabindex="0"
-        aria-label="${name}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${selected}">
-        ${Array.from({length:max+1}, (_, i) =>
-          `<div class="report-edit-option" data-value="${i}" aria-hidden="true">${String(i).padStart(2,'0')}</div>`
-        ).join('')}
-      </div>
-      <span class="report-edit-wheel-unit" aria-hidden="true">${unit}</span>
-    </div>`;
-  }
-  function editForm(r) {
-    const capacity = window.air2CapacityOz().toFixed(2);
-    const duration = Math.max(0, Math.floor(r.duration));
-    return `<div class="report-edit-backdrop">
-      <section class="report-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="report-edit-title">
-        <header><h2 id="report-edit-title">Edit session</h2>
-          <button type="button" class="report-edit-close" data-report="cancel" aria-label="Close editor">×</button>
-        </header>
-        <form>
-          <div class="report-edit-fields">${reportSides(r).map(k=>`<label>${sideLabel(k)}
-            <span class="report-edit-amount"><input type="number" inputmode="decimal" name="${k}"
-              min="0" max="${capacity}" step="0.01" required value="${amount(r.sides[k].volume)}"><small>oz</small></span>
-          </label>`).join('')}</div>
-          <div class="report-edit-duration" role="group" aria-labelledby="report-edit-duration-title">
-            <span id="report-edit-duration-title">Session duration</span>
-            <div class="report-edit-wheels">
-              ${durationWheel('minutes',999,Math.floor(duration/60),'min')}
-              ${durationWheel('seconds',59,duration%60,'sec')}
-            </div>
-          </div>
-          <button type="submit" class="report-edit-apply">Apply changes</button>
-          <button type="button" class="report-edit-cancel" data-report="cancel">Cancel</button>
-        </form>
-      </section></div>`;
-  }
-  function bindDurationWheels(form) {
-    const apply = form.querySelector('.report-edit-apply');
-    const sync = Array.from(form.querySelectorAll('[data-wheel]'), wheel => {
-      const input = form.elements[wheel.dataset.wheel];
-      const row = wheel.firstElementChild.offsetHeight;
-      const max = wheel.children.length - 1;
-      let selected;
-      function update() {
-        const value = Math.min(max, Math.max(0, Math.round(wheel.scrollTop/row)));
-        selected?.classList.remove('selected');
-        selected = wheel.children[value];
-        selected.classList.add('selected');
-        wheel.setAttribute('aria-valuenow', value);
-        input.value = value;
-        apply.disabled = Number(form.elements.minutes.value)*60 + Number(form.elements.seconds.value) === 0;
-      }
-      wheel.scrollTop = Number(input.value)*row;
-      update();
-      wheel.addEventListener('scroll', update, {passive:true});
-      wheel.addEventListener('click', e => {
-        const option = e.target.closest('[data-value]');
-        if (option) {
-          wheel.scrollTop = Number(option.dataset.value)*row;
-          update();
-        }
-      });
-      wheel.addEventListener('keydown', e => {
-        const current = Number(input.value);
-        const values = {ArrowUp:current-1, ArrowDown:current+1, Home:0, End:max};
-        if (!Object.hasOwn(values,e.key)) return;
-        e.preventDefault();
-        wheel.scrollTop = Math.min(max, Math.max(0, values[e.key]))*row;
-        update();
-      });
-      return update;
-    });
-    form.addEventListener('submit', () => sync.forEach(update => update()));
-  }
-  function openEditor() {
-    edit=true;
-    overlay.querySelector('.air2-report').inert=true;
-    overlay.insertAdjacentHTML('beforeend',editForm(report));
-    const sheet = overlay.querySelector('.report-edit-sheet');
-    bindDurationWheels(sheet.querySelector('form'));
-    const close = sheet.querySelector('.report-edit-close');
-    const cancel = sheet.querySelector('.report-edit-cancel');
-    sheet.addEventListener('keydown', e => {
-      if (e.key !== 'Tab') return;
-      const edge = e.shiftKey ? close : cancel;
-      if (e.target !== edge) return;
-      e.preventDefault();
-      (e.shiftKey ? cancel : close).focus();
-    });
-    close.focus({preventScroll:true});
-  }
-  function closeEditor() {
-    edit=false;
-    overlay.querySelector('.report-edit-backdrop').remove();
-    overlay.querySelector('.air2-report').inert=false;
-  }
   function render() {
     const previous=overlay.querySelector('.report-scroll')?.scrollTop||0;
     const r=report;
@@ -310,7 +189,7 @@
       <div class="report-scroll">${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
         <section class="report-entry r47-log" aria-label="Log pumping amount"><h2>Log Pumping Amount</h2>
           ${window.air2LogAmounts(state.milkL || 0, state.milkR || 0, false, singleSide(r))}
-          <button type="button" class="report-entry-duration" data-report="edit" aria-label="Edit session duration"><span>Duration</span><b>${clock(r.duration)}</b></button>
+          <div class="report-entry-duration"><span>Duration</span><b>${clock(r.duration)}</b></div>
         </section>
         ${chart ? `<section class="report-section"><div class="report-section-title report-pattern-title"><div class="report-heading-label"><img class="report-heading-icon" src="./assets/report-pattern-figma.svg" alt=""><h2>Pumping pattern</h2></div>${info("pumping pattern", "The chart shows milk flow during this session.")}</div>
           <div class="report-pattern-card">
@@ -405,7 +284,7 @@
     const destination=state.logOriginPage || 'home';
     state.logOriginPage=null; state.modal=null; state.page=destination;
     state.running=false; state.paused=false;
-    report=trace=pending=null; edit=false;
+    report=trace=pending=null;
     overlay.remove(); overlay=null;
     for(const child of root.children) child.inert=false;
     v4View();
@@ -503,19 +382,6 @@
       const action=e.target.closest('[data-report]')?.dataset.report;
       if(action==='done') done();
       if(action==='export') exportImage();
-      if(action==='edit') openEditor();
-      if(action==='cancel') {closeEditor();overlay.querySelector('[data-report="edit"]').focus();}
-    });
-    overlay.addEventListener('submit',e=>{
-      e.preventDefault();
-      const data=new FormData(e.target);
-      const duration=Number(data.get('minutes'))*60+Number(data.get('seconds'));
-      if (!duration) return;
-      for(const k of reportSides(report)) { report.sides[k].volume=Number(data.get(k)); state[k==='l'?'milkL':'milkR']=report.sides[k].volume; }
-      report.duration=duration;
-      report.valid=total(report)>0 || duration>300;
-      report.edited=duration!==report.elapsed || sides.some(k=>report.sides[k].volume!==report.original[k]);
-      closeEditor();render();overlay.querySelector('[data-report="edit"]').focus();
     });
     overlay.addEventListener('keydown',e=>{
       const button=holdButton(e);
@@ -526,7 +392,7 @@
       }
       if(e.key!=='Escape')return;
       e.stopPropagation();
-      if(edit){closeEditor();overlay.querySelector('[data-report="edit"]').focus();}else done();
+      done();
     });
     render();attach();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -542,8 +408,6 @@
     const milk=readings(state);
     for (const k of reportSides(report)) report.sides[k].volume=milk[k];
     report.valid=total(report)>0 || report.duration>300;
-    const card=overlay.querySelector('.report-total-card');
-    if (card) card.outerHTML=summary(report);
   });
   function pendingLog() {
     if (pending) return {date:reportDate(pending),duration:pending.duration,

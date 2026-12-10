@@ -5,23 +5,35 @@ function pumpControlNotice() {
   return notice?.kind === 'guide-skip' || notice?.kind === 'start-blocked' ? notice : null;
 }
 
+const pumpRabbitEnterMs = 760;
+const pumpRabbitReturnMs = 600;
+
 function pumpControlHeader() {
   const notice = pumpControlNotice();
   const startWarning = notice?.kind === 'start-warning';
   const guideNotice = notice?.kind === 'guide-skip';
   const pumpingStart = notice?.kind === 'pumping-start';
   const deviceGuide = guideNotice && notice.entry === 'device';
-  const age = notice ? Math.max(0, Date.now() - (notice.startedAt ?? notice.id)) : 0;
-  const animate = notice && age < 600;
-  const exitAge = Date.now() - (state.guideNoticeEndedAt || 0);
-  const guideExit = !notice && exitAge < 380;
+  const now = Date.now();
+  const age = notice ? Math.max(0, now - (notice.startedAt ?? notice.id)) : 0;
+  const previousHeader = document.querySelector('#demo .pump-control-header');
+  const wasExpanded = previousHeader?.hasAttribute('data-pump-rabbit-notice');
+  const animate = notice && age < pumpRabbitEnterMs && (!wasExpanded || (
+    previousHeader.dataset.pumpRabbitNotice === String(notice.id) &&
+    previousHeader.classList.contains('pump-alert-entering')
+  ));
+  const returnStartedAt = wasExpanded
+    ? now : Number(previousHeader?.dataset.pumpRabbitReturnAt || 0);
+  const returnAge = now - returnStartedAt;
+  const returning = !notice && returnAge < pumpRabbitReturnMs;
   const chatEntry = `data-cozie-sheet aria-haspopup="dialog" aria-controls="cozie-sheet"`;
+  const settingsIcon = '<img class="pump-header-settings-icon" src="./assets/pump-header-settings.svg" alt="">';
   const actions = notice ? `<button type="button" class="cozie-control-entry pump-control-active-rabbit pump-alert-rabbit"
       ${chatEntry}${pumpingStart || startWarning ? ' data-pump-start-notice' : ''}${guideNotice ? ` data-cozie-guide-notice="${deviceGuide ? 'device' : 'pump'}"` : ' aria-describedby="pump-reminder-copy"'} aria-label="${guideNotice ? 'Open Cozie AI and find the Getting Started Guide' : 'Open Cozie AI'}">
       <img src="${deviceGuide || startWarning ? './assets/device-assistant/reminder-rabbit.png' : './assets/cozie-ip-neutral.png'}" alt="">
     </button>` : `<div class="pump-control-header-actions">
       ${v4CozieEntry({glass:true})}
-      <button type="button" aria-label="Settings"><img class="pump-header-settings-icon" src="./assets/pump-header-settings.svg" alt=""></button>
+      <button type="button" data-open-pump-settings aria-label="Settings">${settingsIcon}</button>
     </div>`;
   const layout = startWarning ? ' pump-control-header-start-warning' : guideNotice ? ' pump-control-header-guide-notice' : notice ? ' pump-control-header-start-notice' : state.running && !state.paused ? ' pump-control-header-running' : '';
   const title = startWarning ? `<div class="pump-start-warning" data-variant="${notice.variant}">
@@ -31,8 +43,12 @@ function pumpControlHeader() {
       <img src="./assets/pump-start-warning-close.svg" alt="" width="18" height="18">
     </button>
   </div>` : '<h1>Pump Control</h1>';
-  return `<header class="v4-top pump-control-header${layout}${animate ? ' pump-alert-entering' : ''}${guideExit ? ' pump-guide-exiting' : ''}"${notice ? ` style="--pump-alert-age:${age}ms"` : guideExit ? ` style="--pump-guide-exit-age:${exitAge}ms"` : ''}>
+  const motion = notice
+    ? ` data-pump-rabbit-notice="${notice.id}" style="--pump-alert-age:${age}ms;--pump-rabbit-enter-duration:${pumpRabbitEnterMs}ms"`
+    : returning ? ` data-pump-rabbit-return-at="${returnStartedAt}" style="--pump-rabbit-return-age:${returnAge}ms;--pump-rabbit-return-duration:${pumpRabbitReturnMs}ms"` : '';
+  return `<header class="v4-top pump-control-header${layout}${animate ? ' pump-alert-entering' : ''}${returning ? ' pump-alert-returning' : ''}"${motion}>
     ${v4Back('home')}${title}${actions}
+    ${animate ? `<span class="pump-settings-exit" aria-hidden="true">${settingsIcon}</span>` : ''}
   </header>`;
 }
 

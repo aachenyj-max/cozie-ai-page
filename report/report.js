@@ -1,5 +1,6 @@
 (() => {
-  const links = [...document.querySelectorAll('.timeline a')];
+  const timeline = document.querySelector('.timeline-content');
+  const links = [...timeline.querySelectorAll('a')];
   const stages = links.map(link => document.querySelector(link.hash));
   let selectedAnchor = links.findIndex(link => link.hash === location.hash);
 
@@ -27,10 +28,13 @@
       if (index === current) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     });
+    const activeRow = links[current].parentElement;
+    timeline.style.setProperty('--timeline-offset', `-${activeRow.offsetTop + activeRow.offsetHeight / 2}px`);
   }
 
   window.addEventListener('scroll', updateTimeline, {passive:true});
   window.addEventListener('resize', updateTimeline);
+  new ResizeObserver(updateTimeline).observe(timeline);
   updateTimeline();
   document.querySelectorAll('.demo').forEach(setupDemo);
 })();
@@ -39,17 +43,20 @@ function setupDemo(demo) {
   const frame = demo.querySelector('iframe');
   const phone = frame.parentElement;
   const steps = [...demo.querySelectorAll('.demo-steps li')];
+  const buttons = steps.map(step => step.querySelector('button'));
+  const descriptions = steps.map(step => step.querySelector('.demo-step-description'));
   const status = demo.querySelector('.demo-status');
   const replayDelay = Number(demo.dataset.replayDelay ?? 2400);
   const origin = location.protocol === 'file:' ? '*' : location.origin;
   let visible = false;
   let ready = false;
   let playing = false;
+  let requestedStep;
   let nextCycle;
 
   new ResizeObserver(() => phone.style.setProperty('--phone-scale', phone.clientWidth / 402)).observe(phone);
-  function send(type) {
-    frame.contentWindow.postMessage({type}, origin);
+  function send(type, step) {
+    frame.contentWindow.postMessage({type, step}, origin);
   }
 
   function setCamera({x = 0, y = 0, zoom = 1} = {}) {
@@ -67,11 +74,22 @@ function setupDemo(demo) {
   }
 
   function start() {
-    if (!ready || playing) return;
+    if (!ready || !visible || (playing && requestedStep === undefined)) return;
+    clearTimeout(nextCycle);
     playing = true;
     status.hidden = true;
-    send('report-demo-play');
+    send('report-demo-play', requestedStep);
+    requestedStep = undefined;
   }
+
+  buttons.forEach((button, index) => button.addEventListener('click', () => {
+    requestedStep = index;
+    const bounds = phone.getBoundingClientRect();
+    if (!visible || bounds.top < document.querySelector('.topbar').offsetHeight || bounds.bottom > innerHeight) {
+      phone.scrollIntoView({block:'nearest'});
+    }
+    if (visible) start();
+  }));
 
   new IntersectionObserver(([entry]) => {
     visible = entry.intersectionRatio >= .4;
@@ -81,8 +99,11 @@ function setupDemo(demo) {
 
   function showStep(index) {
     steps.forEach((step, i) => {
-      if (i === index) step.setAttribute('aria-current', 'step');
+      const active = i === index;
+      if (active) step.setAttribute('aria-current', 'step');
       else step.removeAttribute('aria-current');
+      buttons[i].setAttribute('aria-expanded', String(active));
+      descriptions[i].setAttribute('aria-hidden', String(!active));
     });
   }
 
@@ -93,11 +114,13 @@ function setupDemo(demo) {
     if (type === 'report-demo-camera' && playing) setCamera(camera);
     if (type === 'report-demo-ready') {
       ready = true;
+      buttons.forEach(button => { button.disabled = false; });
       if (visible) start();
     }
-    if (type === 'report-demo-step') {
+    if (type === 'report-demo-step' && playing) {
       showStep(step);
-      if (step === steps.length - 1 && playing) {
+      clearTimeout(nextCycle);
+      if (step === steps.length - 1) {
         nextCycle = setTimeout(() => {
           if (visible && playing) send('report-demo-play');
           else stop();

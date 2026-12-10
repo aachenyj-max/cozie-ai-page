@@ -60,6 +60,10 @@
   transform:none;
 }
 #demo .pump-control-header-actions {
+  --pump-toolbar-fill:#ffffff80;
+  --pump-toolbar-edge:inset 0 1px 0 #ffffffe6,0 2px 8px #240f1b08;
+  position:relative;
+  isolation:isolate;
   display:flex;
   align-items:center;
   justify-self:end;
@@ -67,7 +71,20 @@
   height:44px;
   padding-inline:6px;
   border-radius:296px;
-  background:#ffffff80;
+}
+#demo .pump-control-header-actions::before {
+  content:"";
+  position:absolute;
+  right:0;
+  top:50%;
+  width:100%;
+  height:100%;
+  translate:0 -50%;
+  z-index:-1;
+  border-radius:inherit;
+  background:var(--pump-toolbar-fill);
+  box-shadow:var(--pump-toolbar-edge);
+  pointer-events:none;
 }
 #demo .pump-control-header-actions > button {
   display:grid;
@@ -90,15 +107,30 @@
 #demo .pump-control-header-actions .pump-header-settings-icon { width:24px; height:24px; }
 #demo .pump-control-header .pump-control-active-rabbit {
   position:relative;
+  isolation:isolate;
+  z-index:1;
   justify-self:end;
   align-self:start;
   width:62px;
   height:62px;
   padding:0;
-  border:1.5px solid #ef9ab2;
+  border:0;
   border-radius:50%;
-  background:radial-gradient(circle at 45% 36%,#fffafa 8%,#ffe3ec 88%);
-  box-shadow:inset 0 0 0 2px #fff9,0 0 16px #e7a2b762;
+  background:none;
+  --pump-rabbit-rim:#ef9ab2;
+  --pump-rabbit-surface:radial-gradient(circle at 45% 36%,#fffafa 8%,#ffe3ec 88%);
+  --pump-rabbit-shadow:inset 0 0 0 2px #fff9,0 0 16px #e7a2b762;
+}
+#demo .pump-control-active-rabbit::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border:1.5px solid var(--pump-rabbit-rim);
+  border-radius:inherit;
+  background:var(--pump-rabbit-surface);
+  box-shadow:var(--pump-rabbit-shadow);
+  pointer-events:none;
 }
 #demo .pump-control-header .pump-control-active-rabbit > img {
   width:48px;
@@ -131,12 +163,39 @@
   to { rotate:1turn; }
 }
 #demo .pump-alert-entering .pump-alert-rabbit {
-  animation:pump-rabbit-enter .55s cubic-bezier(.22,.73,.35,1) both;
+  animation:pump-rabbit-enter var(--pump-rabbit-enter-duration) ease-in-out both;
   animation-delay:calc(-1 * var(--pump-alert-age));
+}
+#demo .pump-settings-exit { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  #demo .pump-alert-entering .pump-alert-rabbit::before {
+    animation:pump-rabbit-surface-in var(--pump-rabbit-enter-duration) linear both;
+    animation-delay:calc(-1 * var(--pump-alert-age));
+  }
+  #demo .pump-alert-entering .pump-settings-exit {
+    display:block;
+    position:absolute;
+    right:0;
+    top:50%;
+    translate:0 -50%;
+    overflow:hidden;
+    border-radius:999px;
+    pointer-events:none;
+    animation:pump-settings-pill-out var(--pump-rabbit-enter-duration) ease-in-out both;
+    animation-delay:calc(-1 * var(--pump-alert-age));
+  }
+  #demo .pump-settings-exit .pump-header-settings-icon {
+    position:absolute;
+    right:12px;
+    top:50%;
+    translate:0 -50%;
+    animation:pump-settings-icon-out var(--pump-rabbit-enter-duration) ease-in-out both;
+    animation-delay:calc(-1 * var(--pump-alert-age));
+  }
 }
 #demo .pump-alert-rabbit > img {
   animation:pump-rabbit-nudge 2.6s ease-in-out 2 both;
-  animation-delay:calc(550ms - var(--pump-alert-age));
+  animation-delay:calc(var(--pump-rabbit-enter-duration) - var(--pump-alert-age));
 }
 #demo .pump-alert-rabbit::after {
   content:"";
@@ -147,12 +206,27 @@
   opacity:0;
   pointer-events:none;
   animation:pump-rabbit-ring 2.6s ease-out 2 both;
-  animation-delay:calc(550ms - var(--pump-alert-age));
+  animation-delay:calc(var(--pump-rabbit-enter-duration) - var(--pump-alert-age));
 }
 @keyframes pump-rabbit-enter {
-  0% { scale:.73; box-shadow:0 0 0 0 #eaa5c000; }
-  65% { scale:1.07; box-shadow:0 0 0 7px #eaa5c02b,0 0 22px #e7a2b783; }
-  100% { scale:1; }
+  0% { transform:translate(-37px,var(--pump-rabbit-enter-y,0px)); scale:var(--pump-rabbit-rest-scale,.79); }
+  25% { transform:translate(-36px,var(--pump-rabbit-enter-y,0px)); scale:var(--pump-rabbit-rest-scale,.79); }
+  64% { transform:translate(-15px,0); scale:.90; }
+  100% { transform:none; scale:1; }
+}
+@keyframes pump-rabbit-surface-in {
+  0%, 75% { opacity:0; }
+  100% { opacity:1; }
+}
+@keyframes pump-settings-pill-out {
+  0% { width:92px; height:44px; background:#ffffff80; box-shadow:inset 0 0 0 1.5px transparent; }
+  35% { width:92px; height:44px; background:#fff2f7; box-shadow:inset 0 0 0 1.5px #ef9ab2; }
+  78% { width:62px; height:62px; opacity:1; }
+  100% { width:62px; height:62px; background:#fff2f7; box-shadow:inset 0 0 0 1.5px #ef9ab2; opacity:0; }
+}
+@keyframes pump-settings-icon-out {
+  0%, 25% { opacity:1; transform:none; }
+  75%, 100% { opacity:0; transform:translateX(25px) scale(.88); }
 }
 @keyframes pump-rabbit-nudge {
   0%, 24%, 100% { transform:none; }
@@ -220,37 +294,38 @@
   #demo .v4-control.has-c36-notice.air2-warm-notice .c36-device-guide-skip button p { letter-spacing:0; }
 }
 #demo .pump-control-header [data-cozie-guide-notice="device"].pump-control-active-rabbit {
-  border-color:transparent;
-  background:url('./assets/device-assistant/reminder-ring.svg') no-repeat center, #fff9fa;
-  box-shadow:none;
+  --pump-rabbit-rest-scale:.95;
+  --pump-rabbit-rim:transparent;
+  --pump-rabbit-surface:url('./assets/device-assistant/reminder-ring.svg') no-repeat center, #fff9fa;
+  --pump-rabbit-shadow:none;
 }
 #demo .pump-control-header [data-cozie-guide-notice="device"] > img { width:40px; height:40px; filter:none; }
 
 @media (prefers-reduced-motion:no-preference) {
-  #demo .pump-guide-exiting .cozie-control-entry {
-    animation:pump-guide-rabbit-return .38s cubic-bezier(.22,.73,.35,1) both;
-    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  #demo .pump-alert-returning .cozie-control-entry {
+    animation:pump-rabbit-return var(--pump-rabbit-return-duration) cubic-bezier(.22,.72,.28,1) both;
+    animation-delay:calc(-1 * var(--pump-rabbit-return-age));
   }
-  #demo .pump-guide-exiting .pump-header-settings-icon {
-    animation:pump-guide-settings-return .38s ease-out both;
-    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  #demo .pump-alert-returning .pump-header-settings-icon {
+    animation:pump-settings-return var(--pump-rabbit-return-duration) ease-out both;
+    animation-delay:calc(-1 * var(--pump-rabbit-return-age));
   }
-  #demo .pump-guide-exiting .pump-control-header-actions {
-    animation:pump-guide-glass-return .38s ease-out both;
-    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  #demo .pump-alert-returning .pump-control-header-actions::before {
+    animation:pump-glass-return var(--pump-rabbit-return-duration) ease-in-out both;
+    animation-delay:calc(-1 * var(--pump-rabbit-return-age));
   }
 }
-@keyframes pump-guide-rabbit-return {
-  from { transform:translateX(44px) scale(1.26); background:#fff1f6; box-shadow:0 0 0 1.5px #ef9ab2; }
+@keyframes pump-rabbit-return {
+  from { transform:translateX(37px) scale(1.26); }
   to { transform:none; }
 }
-@keyframes pump-guide-settings-return {
-  0%, 35% { opacity:0; transform:translateX(5px) scale(.82); }
+@keyframes pump-settings-return {
+  0%, 35% { opacity:0; transform:translateX(24px) scale(.88); }
   100% { opacity:1; transform:none; }
 }
-@keyframes pump-guide-glass-return {
-  from { background:transparent; }
-  to { background:#ffffff80; }
+@keyframes pump-glass-return {
+  from { width:62px; height:62px; background:#fff2f7; box-shadow:inset 0 0 0 1.5px #ef9ab2; }
+  to { width:100%; height:100%; background:var(--pump-toolbar-fill); box-shadow:var(--pump-toolbar-edge); }
 }
 
 #demo .v3-pro-control:has(.pump-control-header-start-notice) .v3-pro-console {
@@ -273,16 +348,33 @@
   letter-spacing:.24px;
 }
 
+@media (prefers-reduced-motion:no-preference) {
+  #demo .v4-control.pump-start-transition > :is(.v4-pump-row,.v3-pro-console,.m5-hardware,.m5-controls) {
+    transition:top 440ms cubic-bezier(.25,.65,.3,1),
+               width 440ms cubic-bezier(.25,.65,.3,1),
+               height 440ms cubic-bezier(.25,.65,.3,1);
+  }
+  #demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start {
+    animation:pump-start-copy-in 440ms ease both !important;
+  }
+}
+@keyframes pump-start-copy-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+
 #demo .v4-control > .pump-control-header-start-warning {
   grid-template-columns:44px minmax(0,1fr) 62px;
   column-gap:clamp(8px, 4vw, 16px);
   align-items:start;
 }
 #demo .pump-control-header-start-warning .pump-control-active-rabbit {
+  --pump-rabbit-enter-y:-9px;
+  --pump-rabbit-rest-scale:.95;
+  --pump-rabbit-rim:transparent;
+  --pump-rabbit-surface:url('./assets/device-assistant/reminder-ring.svg') center no-repeat, #fff6f8;
+  --pump-rabbit-shadow:none;
   align-self:start;
-  border:0;
-  background:url('./assets/device-assistant/reminder-ring.svg') center no-repeat, #fff6f8;
-  box-shadow:none;
 }
 #demo .pump-control-header-start-warning .pump-control-active-rabbit > img {
   width:40px;
