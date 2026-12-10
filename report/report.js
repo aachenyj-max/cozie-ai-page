@@ -53,6 +53,33 @@ function setupDemo(demo) {
   let playing = false;
   let requestedStep;
   let nextCycle;
+  let loadWhenVisible;
+  let loadTimeout;
+  const loading = document.createElement('p');
+  loading.className = 'demo-loading';
+  loading.setAttribute('role', 'status');
+  const loadMessage = document.createElement('span');
+  loadMessage.textContent = '滚动到这里即可加载演示';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '重新加载';
+  retry.hidden = true;
+  loading.append(loadMessage, retry);
+  phone.append(loading);
+
+  function loadDemo(reload = false) {
+    clearTimeout(loadTimeout);
+    const url = new URL(frame.dataset.src, location.href);
+    if (reload) url.searchParams.set('retry', Date.now());
+    frame.src = url.href;
+    loadMessage.textContent = '正在加载演示…';
+    retry.hidden = true;
+    loadTimeout = setTimeout(() => {
+      loadMessage.textContent = '演示尚未加载完成';
+      retry.hidden = false;
+    }, 15000);
+  }
+  retry.addEventListener('click', () => loadDemo(true));
 
   new ResizeObserver(() => phone.style.setProperty('--phone-scale', phone.clientWidth / 402)).observe(phone);
   function send(type, step) {
@@ -93,8 +120,16 @@ function setupDemo(demo) {
 
   new IntersectionObserver(([entry]) => {
     visible = entry.intersectionRatio >= .4;
+    clearTimeout(loadWhenVisible);
     if (!visible) stop();
-    else start();
+    else {
+      if (!frame.hasAttribute('src')) {
+        loadWhenVisible = setTimeout(() => {
+          if (visible && !frame.hasAttribute('src')) loadDemo();
+        }, 300);
+      }
+      start();
+    }
   }, {threshold:.4}).observe(phone);
 
   function showStep(index) {
@@ -114,6 +149,8 @@ function setupDemo(demo) {
     if (type === 'report-demo-camera' && playing) setCamera(camera);
     if (type === 'report-demo-ready') {
       ready = true;
+      clearTimeout(loadTimeout);
+      loading.hidden = true;
       buttons.forEach(button => { button.disabled = false; });
       if (visible) start();
     }
@@ -134,6 +171,4 @@ function setupDemo(demo) {
     }
   });
 
-  // Also initialize if a cached iframe finished loading before the listener.
-  send('report-demo-init');
 }
