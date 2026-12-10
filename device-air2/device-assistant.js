@@ -47,6 +47,8 @@
   let selectionNoticeSeen = false;
 
   function firstSelectionVisit() {
+    const params = new URLSearchParams(location.search);
+    if (params.get('cozie') === 'report-demo' && params.get('demo') === 'home-preview') return true;
     if (selectionNoticeSeen) return false;
     selectionNoticeSeen = true;
     try {

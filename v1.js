@@ -3040,8 +3040,10 @@ if (v1InSheet) window.addEventListener('message', event => {
     if (rect) {
       window.parent.postMessage({
         type:'report-demo-guide-location',
-        x:(rect.left + rect.width / 2) / window.innerWidth,
-        y:(rect.top + rect.height / 2) / window.innerHeight
+        x:rect.left / window.innerWidth,
+        y:rect.top / window.innerHeight,
+        width:rect.width / window.innerWidth,
+        height:rect.height / window.innerHeight
       }, location.protocol === 'file:' ? '*' : location.origin);
     }
     return;

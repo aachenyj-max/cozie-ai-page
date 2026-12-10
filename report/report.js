@@ -48,6 +48,9 @@ function setupDemo(demo) {
   const status = demo.querySelector('.demo-status');
   const replayDelay = Number(demo.dataset.replayDelay ?? 2400);
   const origin = location.protocol === 'file:' ? '*' : location.origin;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const width = frame.offsetWidth;
+  const height = frame.offsetHeight;
   let visible = false;
   let ready = false;
   let playing = false;
@@ -91,17 +94,28 @@ function setupDemo(demo) {
   }
   retry.addEventListener('click', () => loadDemo(true));
 
-  new ResizeObserver(() => phone.style.setProperty('--phone-scale', phone.clientWidth / 402)).observe(phone);
+  new ResizeObserver(() => phone.style.setProperty('--phone-scale', phone.getBoundingClientRect().width / width)).observe(phone);
   function send(type, step) {
     frame.contentWindow.postMessage({type, step}, origin);
   }
 
-  function setCamera({x = 0, y = 0, zoom = 1} = {}) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) zoom = 1;
+  function setCamera(target) {
+    let zoom = 1;
+    let x = 0;
+    let y = 0;
+    if (target && !reducedMotion.matches) {
+      const inset = 12;
+      // Keep the whole control in view and pan only as far as the phone edges.
+      zoom = Math.max(1, Math.min(target.zoom, (width - inset * 2) / target.width, (height - inset * 2) / target.height));
+      const offset = (center, size) => Math.min(0, Math.max(size * (1 - zoom), size / 2 - center * zoom));
+      x = offset(target.x + target.width / 2, width);
+      y = offset(target.y + target.height / 2, height);
+    }
     frame.style.setProperty('--camera-zoom', zoom);
-    frame.style.setProperty('--camera-x', (1 - zoom) * x + 'px');
-    frame.style.setProperty('--camera-y', (1 - zoom) * y + 'px');
+    frame.style.setProperty('--camera-x', x + 'px');
+    frame.style.setProperty('--camera-y', y + 'px');
   }
+  reducedMotion.addEventListener('change', () => setCamera());
 
   function stop() {
     setCamera();
@@ -121,10 +135,7 @@ function setupDemo(demo) {
 
   buttons.forEach((button, index) => button.addEventListener('click', () => {
     requestedStep = index;
-    const bounds = phone.getBoundingClientRect();
-    if (!visible || bounds.top < document.querySelector('.topbar').offsetHeight || bounds.bottom > innerHeight) {
-      phone.scrollIntoView({block:'nearest'});
-    }
+    phone.scrollIntoView({block:'center', behavior:'instant'});
     if (visible) start();
   }));
 
@@ -140,7 +151,7 @@ function setupDemo(demo) {
       }
       start();
     }
-  }, {threshold:.4}).observe(phone);
+  }, {threshold:.4, rootMargin:`-${document.querySelector('.topbar').offsetHeight}px 0px 0px`}).observe(phone);
 
   function showStep(index) {
     steps.forEach((step, i) => {
@@ -170,15 +181,12 @@ function setupDemo(demo) {
         start();
       }, 220);
     }
-    if (type === 'report-demo-step' && playing) {
-      showStep(step);
+    if (type === 'report-demo-step' && playing) showStep(step);
+    if (type === 'report-demo-complete' && playing) {
       clearTimeout(nextCycle);
-      if (step === steps.length - 1) {
-        nextCycle = setTimeout(() => {
-          if (visible && playing) send('report-demo-play');
-          else stop();
-        }, replayDelay);
-      }
+      nextCycle = setTimeout(() => {
+        if (visible && playing) send('report-demo-play');
+      }, replayDelay);
     }
     if (type === 'report-demo-error') {
       stop();
@@ -186,5 +194,4 @@ function setupDemo(demo) {
       status.textContent = '演示未能继续，请刷新页面。';
     }
   });
-
 }

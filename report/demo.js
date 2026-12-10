@@ -8,6 +8,8 @@
   const pumping = scenario === 'pumping';
   const pumpingReport = scenario === 'pumping-report';
   const find = selector => document.querySelector(selector);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = progress => progress * progress * (3 - 2 * progress);
   let playback = 0;
   let initialized = false;
   let awaitingGuide = false;
@@ -17,7 +19,7 @@
     window.SpeechRecognition = class {
       start() { this.onaudiostart?.(); }
       stop() {
-        const result = [{transcript:'左边 3.4 盎司，右边 4.4 盎司'}];
+        const result = [{transcript:'左边 101 毫升，右边 130 毫升'}];
         result.isFinal = true;
         this.onresult?.({resultIndex:0, results:[result]});
         this.onend?.();
@@ -66,19 +68,34 @@
     parent.postMessage({type, step}, postOrigin);
   }
 
-  function camera(x = 0, y = 0, zoom = 1) {
-    parent.postMessage({type:'report-demo-camera', camera:{x,y,zoom}}, postOrigin);
+  function camera(zoom = 1, {left: x, top: y, width, height} = {}) {
+    parent.postMessage({type:'report-demo-camera', camera:zoom === 1 ? null : {x,y,width,height,zoom}}, postOrigin);
   }
 
-  function focusOn(element, zoom) {
-    const rect = element.getBoundingClientRect();
-    camera(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom);
+  function focusOn(target, zoom) {
+    const element = typeof target === 'string' ? find(target) : target;
+    if (!element) throw new Error('Missing demo focus: ' + target);
+    camera(zoom, element.getBoundingClientRect());
   }
 
-  function showGuide() {
-    find('.cozie-sheet-layer.is-open .cozie-sheet-close')?.click();
-    if (deviceSetup) window.dispatchEvent(new Event('device-assistant-show-discovery'));
-    else window.PumpBeginnerGuide.start();
+  function animate(duration, update) {
+    const run = playback;
+    if (reducedMotion.matches) {
+      update(1);
+      return;
+    }
+    const start = performance.now();
+    function frame(now) {
+      if (run !== playback) return;
+      const progress = Math.min(1, Math.max(0, (now - start) / duration));
+      if (update(progress) !== false && progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function complete() {
+    camera();
+    post('report-demo-complete');
   }
 
   function showPumpingControl() {
@@ -97,13 +114,18 @@
   function showInitialState() {
     if (pumpingReport) return;
     if (homePreview) {
-      find('.da-selection-back')?.click();
+      find('.da-selection-toolbar [data-da="exit"]')?.click();
       find('.d4-add[aria-expanded="true"]')?.click();
       if (location.hash !== '#v1/nudge') location.hash = 'v1/nudge';
       return;
     }
-    if (pumping) showPumpingControl();
-    else showGuide();
+    if (pumping) {
+      showPumpingControl();
+      return;
+    }
+    find('.cozie-sheet-layer.is-open .cozie-sheet-close')?.click();
+    if (deviceSetup) tap('[data-demo-device-assistant]', false);
+    else window.PumpBeginnerGuide.start();
   }
 
   function showTap(button) {
@@ -128,18 +150,17 @@
     if (!rabbit) throw new Error('Cozie notice button not found');
     if (!jumpToGuide) showTap(rabbit);
     rabbit.click();
-    if (!jumpToGuide) post('report-demo-step', deviceSetup ? 3 : 2);
-    schedule(1250, () => {
+    if (!jumpToGuide) post('report-demo-step', 2);
+    schedule(jumpToGuide ? 750 : 1250, () => {
       find('.cozie-sheet-layer.is-open .cozie-sheet-frame')?.contentWindow.postMessage({type:'report-demo-locate-guide'}, postOrigin);
     });
-    schedule(jumpToGuide ? 1850 : 6100, () => camera());
-    schedule(jumpToGuide ? 2350 : 6900, () => {
+    schedule(jumpToGuide ? 2350 : 4750, () => {
       const frame = find('.cozie-sheet-layer.is-open .cozie-sheet-frame');
       if (!frame) throw new Error('Cozie sheet did not open');
       awaitingGuide = true;
       frame.contentWindow.postMessage({type:'report-demo-click-guide'}, postOrigin);
       schedule(2000, () => {
-        if (awaitingGuide) post('report-demo-error');
+        if (awaitingGuide) throw new Error('Cozie guide card did not open');
       });
     });
   }
@@ -147,9 +168,7 @@
   function playDeviceSetup(schedule, from) {
     function zoomTap(delay, selector, target, zoom, next) {
       schedule(delay, () => {
-        const element = find(target);
-        if (!element) throw new Error('Missing demo focus: ' + target);
-        focusOn(element, zoom);
+        focusOn(target, zoom);
         schedule(800, () => {
           tap(selector);
           camera();
@@ -158,33 +177,29 @@
       });
     }
 
-    const openDeviceList = () => window.dispatchEvent(new Event('device-assistant-demo'));
-    if (from > 0) openDeviceList();
-    if (from > 1) {
+    if (from > 0) {
       tap('[data-da="welcome"]', false);
       tap('.da-actions [data-da="detail"]', false);
       tap('[data-da="last"]', false);
     }
-    if (from > 2) {
+    if (from > 1) {
       tap('.da-toolbar [data-da="skip"]', false);
-      schedule(500, () => reopenFromCozie(schedule, 'device', from === 4));
+      schedule(500, () => reopenFromCozie(schedule, 'device', from === 3));
       return;
     }
 
-    const offset = [0, 5200, 11400][from];
+    const offset = from === 1 ? 9300 : 0;
     if (from === 0) {
-      zoomTap(2500, '.da-discovery [data-da="exit"]:not(:disabled)', '.da-discovery', 1.14, openDeviceList);
+      schedule(250, () => focusOn('.da-pump-card header > div', 1.35));
+      zoomTap(3800, '[data-da="welcome"]', '.da-quick-guide', 1.22);
+      schedule(6650, () => tap('.da-actions [data-da="detail"]'));
+      schedule(8300, () => tap('[data-da="last"]'));
     }
-    if (from <= 1) {
-      zoomTap(5700 - offset, '[data-da="welcome"]', '.da-quick-guide', 1.22, () => post('report-demo-step', 1));
-      schedule(8350 - offset, () => tap('.da-actions [data-da="detail"]'));
-      schedule(10150 - offset, () => tap('[data-da="last"]'));
-    }
-    zoomTap(11900 - offset, '.da-toolbar [data-da="skip"]', '.da-toolbar [data-da="skip"]', 1.25, () => {
-      post('report-demo-step', 2);
-      schedule(1150, () => {
+    zoomTap(9800 - offset, '.da-toolbar [data-da="skip"]', '.da-toolbar [data-da="skip"]', 1.25, () => {
+      post('report-demo-step', 1);
+      schedule(1400, () => {
         const rabbit = find('.pump-control-header [data-cozie-guide-notice="device"]');
-        if (rabbit) focusOn(rabbit, 1.22);
+        if (rabbit) focusOn(rabbit, 1.36);
       });
       schedule(3200, () => camera());
       schedule(3850, () => reopenFromCozie(schedule, 'device'));
@@ -192,10 +207,7 @@
   }
 
   function fastForwardPumpingClock(onComplete) {
-    const run = playback;
-    const clock = find('#demo .v3-pro-clock');
-    if (!clock) throw new Error('Pumping clock not found');
-    const start = performance.now();
+    let clock = find('#demo .v3-pro-clock');
     const duration = 10000;
     const from = state.timer;
     const target = 30 * 60 + 1;
@@ -203,21 +215,16 @@
     const normalAdvance = clockRate * (duration / 1000);
     const fastAdvance = target - from - normalAdvance;
 
-    function tick(now) {
-      if (run !== playback) return;
-      const progress = Math.min(1, (now - start) / duration);
+    animate(duration, progress => {
       // Ease in and out at the pump clock's usual rate.
-      const eased = progress * progress * (3 - 2 * progress);
-      const next = Math.floor(from + normalAdvance * progress + fastAdvance * eased);
+      const next = Math.floor(from + normalAdvance * progress + fastAdvance * ease(progress));
       if (next > state.timer) {
         state.timer = next;
+        if (!clock.isConnected) clock = find('#demo .v3-pro-clock');
         clock.textContent = time(next);
       }
-      if (progress < 1) requestAnimationFrame(tick);
-      else onComplete();
-    }
-
-    requestAnimationFrame(tick);
+      if (progress === 1) onComplete();
+    });
   }
 
   function playPumping(schedule, from) {
@@ -226,23 +233,38 @@
         throw new Error('Could not play pumping trigger: ' + trigger);
       }
       post('report-demo-step', step);
+      schedule(350, () => focusOn('.pump-start-warning', 1.38));
     }
 
     function warnOverThirtyMinutes() {
       showWarning('start-over-30-minutes', 2);
-      schedule(5400, () => post('report-demo-step', 3));
+      schedule(4350, () => camera());
+      schedule(5350, () => {
+        post('report-demo-step', 3);
+        complete();
+      });
     }
 
     if (from === 0) {
       post('report-demo-step', 0);
-      schedule(800, () => tap('#demo [data-v4="start"]'));
+      schedule(450, () => focusOn('#demo [data-v4="start"]', 1.32));
+      schedule(1250, () => {
+        tap('#demo [data-v4="start"]');
+        camera();
+      });
+      schedule(2100, () => focusOn('.pump-start-popup', 1.4));
+      schedule(5250, () => camera());
     } else {
       tap('#demo [data-v4="start"]', false);
     }
     if (from <= 1) {
       const offset = from === 1 ? 5700 : 0;
-      schedule(6200 - offset, () => showWarning('start-low-battery', 1));
+      schedule(6650 - offset, () => showWarning('start-low-battery', 1));
+      schedule(10750 - offset, () => camera());
       schedule(11600 - offset, () => fastForwardPumpingClock(() => schedule(0, warnOverThirtyMinutes)));
+      schedule(12300 - offset, () => {
+        if (!reducedMotion.matches) focusOn('#demo .v3-pro-clock', 1.42);
+      });
       return;
     }
     state.timer = from === 3 ? 30 * 60 + 1 : 30 * 60 - 1;
@@ -254,7 +276,12 @@
           throw new Error('Could not play pumping dismissal');
         }
         post('report-demo-step', 3);
-        schedule(650, () => tap('[data-dismiss-pump-start-warning]'));
+        focusOn('.pump-start-warning', 1.35);
+        schedule(900, () => {
+          tap('[data-dismiss-pump-start-warning]');
+          camera();
+        });
+        schedule(1600, complete);
       }
     });
   }
@@ -293,7 +320,7 @@
   }
 
   function playPumpingReport(schedule, from) {
-    const scroll = (selector, duration = 0) => {
+    const scroll = (selector, duration, onComplete = () => {}) => {
       const target = find(selector);
       if (!target) throw new Error('Missing pumping report section: ' + selector);
       const pane = target.closest('.report-scroll');
@@ -301,24 +328,14 @@
       const start = pane.scrollTop;
       const end = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight,
         start + target.getBoundingClientRect().top - headerBottom - 14));
-      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!duration || reduceMotion) {
-        pane.scrollTo({top:end, behavior:reduceMotion ? 'instant' : 'smooth'});
-        return;
-      }
-      const run = playback;
-      const startedAt = performance.now();
-      function frame(now) {
-        if (run !== playback || !pane.isConnected) return;
-        const progress = Math.min(1, (now - startedAt) / duration);
-        const eased = progress * progress * (3 - 2 * progress);
-        pane.scrollTop = start + (end - start) * eased;
-        if (progress < 1) requestAnimationFrame(frame);
-      }
-      requestAnimationFrame(frame);
+      animate(duration, progress => {
+        if (!pane.isConnected) return false;
+        pane.scrollTop = start + (end - start) * ease(progress);
+        if (progress === 1) onComplete();
+      });
     };
     showPumpingReport();
-    const offset = [0, 2150, 5650, 9350, 14750][from];
+    const offset = [0, 3000, 7200, 12100, 19000][from];
     const step = (index, delay, action) => {
       if (index < from) return;
       schedule(delay - offset, () => {
@@ -327,23 +344,31 @@
       });
     };
     step(0, 0);
-    step(1, 2600, () => {
-      animatePumpingAmount();
+    step(1, 3450, () => {
+      focusOn('.air2-report .r47-log-wrap', 1.48);
+      schedule(730, animatePumpingAmount);
+      schedule(3000, () => camera());
     });
-    step(2, 6100, () => {
-      tap('.air2-report .r47-voice-icon');
+    step(2, 7650, () => {
+      focusOn('.air2-report .r47-voice-icon', 1.45);
+      schedule(720, () => tap('.air2-report .r47-voice-icon'));
+      schedule(2450, () => {
+        tap('.air2-report .r47-voice-icon');
+        camera();
+      });
     });
-    if (from <= 2) schedule(8100 - offset, () => tap('.air2-report .r47-voice-icon'));
-    step(3, 9800, () => {
-      scroll('.report-pattern-title', 780);
+    step(3, 12550, () => {
+      scroll('.report-pattern-title', 840, () => focusOn('.report-chart', 1.24));
+      schedule(2350, () => camera());
+      schedule(3000, () => {
+        tap('.report-letdowns > summary');
+        scroll('.report-letdowns', 760, () => focusOn('.report-letdowns', 1.22));
+      });
+      schedule(5350, () => camera());
     });
-    if (from <= 3) schedule(11600 - offset, () => {
-      tap('.report-letdowns > summary');
-      scroll('.report-letdowns');
-    });
-    step(4, 15200, () => {
+    step(4, 19450, () => {
       if (from === 4) tap('.report-letdowns > summary', false);
-      scroll('.report-stages-title');
+      scroll('.report-stages-title', 920, complete);
     });
   }
 
@@ -352,41 +377,37 @@
     if (!vessel) throw new Error('Missing left milk amount control');
     const setAmount = value => window.air2DragLogAmount(vessel, value);
     const target = 4.6;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion.matches) {
       setAmount(target);
       return;
     }
-    const run = playback;
     const startAmount = state.milkL;
-    const capacity = window.air2CapacityOz();
     const handle = vessel.querySelector('[data-r47-milk]').getBoundingClientRect();
-    const height = vessel.querySelector('.r37-log-base').getBoundingClientRect().height;
     const x = handle.left + handle.width / 2;
     const y = handle.top + handle.height / 2;
+    const scale = vessel.getBoundingClientRect().height / vessel.offsetHeight;
+    const knobTop = () => parseFloat(vessel.style.getPropertyValue('--knob-top'));
+    const startTop = knobTop();
     const marker = document.createElement('span');
     marker.className = 'report-demo-drag';
     marker.setAttribute('aria-hidden', 'true');
     document.body.append(marker);
-    const startedAt = performance.now();
-    function frame(now) {
-      if (run !== playback || !vessel.isConnected) {
+    animate(1150, progress => {
+      if (!vessel.isConnected) {
         marker.remove();
-        return;
+        return false;
       }
-      const progress = Math.min(1, (now - startedAt) / 1050);
-      const eased = progress * progress * (3 - 2 * progress);
-      const delta = (target - startAmount) * eased;
-      marker.style.transform = `translate3d(${x}px,${y - delta / capacity * height}px,0)`;
-      setAmount(startAmount + delta);
-      if (progress < 1) requestAnimationFrame(frame);
-      else marker.remove();
-    }
-    requestAnimationFrame(frame);
+      setAmount(startAmount + (target - startAmount) * ease(progress));
+      marker.style.transform = `translate3d(${x}px,${y + (knobTop() - startTop) * scale}px,0)`;
+      if (progress === 1) marker.remove();
+    });
   }
 
   function playHomePreview(schedule, from) {
+    const reminderStart = () => find('#cozie-v1')?.shadowRoot?.querySelector('[data-home-action="add-device"]');
+
     function openDevice(animate) {
-      const start = find('#cozie-v1')?.shadowRoot?.querySelector('[data-home-action="reminder-0"]');
+      const start = reminderStart();
       if (!start) throw new Error('Add device reminder not found');
       if (animate) showTap(start);
       start.click();
@@ -395,10 +416,7 @@
 
     if (from === 0) {
       schedule(1100, () => {
-        const home = find('#cozie-v1')?.shadowRoot;
-        const reminders = home?.querySelector('.postpartum-reminders');
-        if (!reminders) throw new Error('Reminders card not found');
-        focusOn(reminders, 1.08);
+        focusOn(reminderStart()?.closest('.postpartum-reminder'), 1.26);
         post('report-demo-step', 0);
       });
       schedule(3000, () => openDevice(true));
@@ -409,14 +427,21 @@
     schedule(3900 - offset, () => {
       const add = find('.d4-add');
       if (!add) throw new Error('Device menu button not found');
-      focusOn(add, 1.22);
+      focusOn(add, 1.38);
       post('report-demo-step', 1);
     });
     schedule(4550 - offset, () => tap('.d4-add'));
-    schedule(5550 - offset, () => {
+    schedule(4920 - offset, () => focusOn('[data-d4-menu="add"]', 1.35));
+    schedule(5900 - offset, () => {
       tap('[data-d4-menu="add"]');
       camera();
     });
+    schedule(6600 - offset, () => focusOn('.da-selection-notice:not([hidden])', 1.27));
+    schedule(9650 - offset, () => {
+      tap('[data-da="dismiss-selection-notice"]');
+      camera();
+    });
+    schedule(10600 - offset, complete);
   }
 
   function play(from = 0) {
@@ -465,9 +490,7 @@
       const guide = skip.closest('.beginner-guide');
       skip.classList.add('report-skip-target');
       post('report-demo-step', 1);
-      const cardBounds = skip.closest('.beginner-guide-card').getBoundingClientRect();
-      const skipBounds = skip.getBoundingClientRect();
-      camera(cardBounds.left + cardBounds.width / 2, skipBounds.top + skipBounds.height / 2, 1.22);
+      focusOn(skip.closest('.beginner-guide-card'), 1.28);
 
       schedule(650, () => {
         showTap(skip);
@@ -477,9 +500,9 @@
       schedule(1290, () => {
         camera();
         skip.click();
-        schedule(1250, () => {
+        schedule(1550, () => {
           const rabbit = find('[data-cozie-guide-notice]');
-          if (rabbit) focusOn(rabbit, 1.24);
+          if (rabbit) focusOn(rabbit, 1.36);
         });
         schedule(3900, () => camera());
         schedule(4600, () => reopenFromCozie(schedule, 'pump'));
@@ -492,16 +515,17 @@
     const sheetFrame = find('.cozie-sheet-layer.is-open .cozie-sheet-frame');
     if (sheetFrame && event.source === sheetFrame.contentWindow && event.data?.type === 'report-demo-guide-location') {
       const rect = sheetFrame.getBoundingClientRect();
-      const {x, y} = event.data;
-      if (Number.isFinite(x) && Number.isFinite(y)) {
-        camera(rect.left + x * rect.width * (deviceSetup ? 1 : .3), rect.top + y * rect.height, 1.42);
+      const {x, y, width, height} = event.data;
+      if ([x,y,width,height].every(Number.isFinite)) {
+        camera(1.48, {left:rect.left + x * rect.width, top:rect.top + y * rect.height,
+          width:width * rect.width, height:height * rect.height});
       }
       return;
     }
     if (event.source === find('.cozie-sheet-frame')?.contentWindow && event.data?.type === 'report-demo-guide-clicked' && awaitingGuide) {
       awaitingGuide = false;
-      camera();
-      post('report-demo-step', deviceSetup ? 4 : 3);
+      post('report-demo-step', 3);
+      complete();
       return;
     }
     if (event.source !== parent) return;
@@ -514,6 +538,7 @@
     if (event.data?.type === 'report-demo-stop') {
       playback++;
       awaitingGuide = false;
+      document.querySelectorAll('.report-demo-tap, .report-demo-drag').forEach(marker => marker.remove());
       if (homePreview) showInitialState();
       if (pumping) showPumpingControl();
       find('.report-guide-exit')?.classList.remove('report-guide-exit');
