@@ -65,27 +65,30 @@ window.Air2PumpModels = (function () {
     else if (restoreFocus) toggle.focus();
   }
 
+  function select(id) {
+    if (state.running || !connected().includes(id)) return false;
+    if (id === selected()) return true;
+    Object.assign(current(), {levels: [state.levelL, state.levelR], mode: state.mode, speed: state.speed});
+    state.selectedPumpId = id;
+    const model = current();
+    [state.levelL, state.levelR] = model.levels;
+    state.mode = model.mode || 'stimulation';
+    state.speed = model.speed || 3;
+    state.auto = supportsAutoSwitch() && state.autoSwitchPreference !== false;
+    state.selectedProgram = null;
+    state.rhythmSequence = null;
+    state.rhythmDurations = null;
+    state.reportRhythmStages = null;
+    return true;
+  }
+
   window.addEventListener('click', event => {
     if (event.target.closest('#demo [data-pump-model-toggle]')) {
       setExpanded(!expanded, true);
       return;
     }
     const option = event.target.closest('#demo [data-pump-model]');
-    if (option && expanded && !state.running && connected().includes(option.dataset.pumpModel)) {
-      const id = option.dataset.pumpModel;
-      if (id !== selected()) {
-        Object.assign(current(), {levels: [state.levelL, state.levelR], mode: state.mode, speed: state.speed});
-        state.selectedPumpId = id;
-        const model = current();
-        [state.levelL, state.levelR] = model.levels;
-        state.mode = model.mode || 'stimulation';
-        state.speed = model.speed || 3;
-        state.auto = supportsAutoSwitch() && state.autoSwitchPreference !== false;
-        state.selectedProgram = null;
-        state.rhythmSequence = null;
-        state.rhythmDurations = null;
-        state.reportRhythmStages = null;
-      }
+    if (option && expanded && select(option.dataset.pumpModel)) {
       setExpanded(false, false);
       v4View();
       document.querySelector('#demo [data-pump-model-toggle]')?.focus();
@@ -110,5 +113,5 @@ window.Air2PumpModels = (function () {
     options[next]?.focus();
   }, true);
 
-  return {current, picker, supportsAutoSwitch, setBattery};
+  return {current, picker, select, supportsAutoSwitch, setBattery};
 }());

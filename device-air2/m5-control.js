@@ -115,7 +115,7 @@ window.M5Control = (function () {
   function render(notice) {
     updateElapsed();
     const {battery} = window.Air2PumpModels.current();
-    return `<section class="v4 v4-control m5-control${state.controlNotice ? ' has-c36-notice' : ''}">
+    return `<section class="v4 v4-control m5-control${notice ? ' has-c36-notice' : ''}">
       ${pumpControlHeader()}
       ${notice}
       <section class="m5-hardware" aria-label="Pumps">

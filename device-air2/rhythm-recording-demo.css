@@ -66,7 +66,7 @@
 #demo .rr-detail-save{height:52px;border:0;border-radius:26px;background:#90002e;color:#fff;font-size:14px;font-weight:650}
 #demo .rr-detail-run{display:grid;width:52px;height:52px;place-items:center;padding:0;border:1px solid #eadce1;border-radius:50%;background:#fff}
 #demo .rr-detail-run img{display:block;width:34px;height:34px}
-#demo .rr-save-sheet{position:absolute;right:0;bottom:0;left:0;padding:24px 20px 28px;border-radius:28px 28px 0 0;background:#fff}
+#demo .rr-save-sheet{position:absolute;right:0;bottom:0;left:0;box-sizing:border-box;max-height:100%;overflow:auto;padding:24px 20px 28px;border-radius:28px 28px 0 0;background:#fff}
 #demo .rr-save-sheet h2{margin:0 0 18px;font-size:18px}
 #demo .rr-save-sheet label{display:block;margin:0 0 7px;color:#76676e;font-size:12px}
 #demo .rr-save-sheet input{width:100%;height:48px;padding:0 14px;border:1px solid #dfd3d7;border-radius:12px;outline:none;color:#240f1b;font:14px -apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
@@ -89,7 +89,7 @@
 #demo .rr-edit-save{position:absolute;right:0;bottom:0;left:0;width:100%;height:52px;border:0;border-radius:26px;background:#90002e;color:#fff;font-size:14px;font-weight:650}
 #demo .rr-delete-action{display:grid;width:44px;height:44px;place-items:center;padding:0;border:0;border-radius:50%;background:#fff;color:#d82626}
 #demo .rr-delete-action span{font-size:10px;font-weight:650}
-#demo .rr-delete-sheet{position:absolute;top:50%;right:28px;left:28px;transform:translateY(-50%);padding:22px 16px 16px;border-radius:22px;background:#fff;color:#240f1b}
+#demo .rr-delete-sheet{width:min(346px,100%);padding:22px 16px 16px;border-radius:22px;background:#fff;color:#240f1b}
 #demo .rr-delete-sheet h2{margin:0;font-size:16px}
 #demo .rr-delete-sheet p{margin:8px 0 20px;color:#76676e;font-size:12px}
 #demo .rr-delete-sheet button{width:100%;height:46px;border:0;border-radius:23px;background:#ece9ea;color:#3e2933;font-size:14px;font-weight:600}

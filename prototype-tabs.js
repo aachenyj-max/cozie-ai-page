@@ -37,11 +37,15 @@
   function showTab() {
     const isDevice = location.hash === '#device';
     const isHome = !location.hash || location.hash === '#v1/nudge';
+    const assistant = phone.dataset.deviceAssistant;
+    const discoveryOpen = isHome && assistant === 'discovery';
     document.documentElement.classList.toggle('prototype-show-device', isDevice);
-    document.querySelector('#app').inert = isDevice;
-    document.querySelector('#cozie-v1').inert = isDevice;
+    document.documentElement.classList.toggle('prototype-home-discovery', discoveryOpen);
+    document.querySelector('#app').inert = isDevice || discoveryOpen;
+    document.querySelector('#cozie-v1').inert = isDevice || discoveryOpen;
+    shell.querySelector('.prototype-dock').inert = discoveryOpen;
     view.inert = !isDevice;
-    const isDeviceLanding = isDevice && demo.firstElementChild?.matches('.d4-device');
+    const isDeviceLanding = isDevice && (assistant ? assistant === 'list' : demo.firstElementChild?.matches('.d4-device'));
     const sheetClosed = !layer.classList.contains('is-open') && getComputedStyle(layer).visibility === 'hidden';
     shell.hidden = !(isHome || (isDeviceLanding && sheetClosed));
     if (isDeviceLanding && sheetClosed && returnToRabbit) {
@@ -66,7 +70,11 @@
   function openCozie() {
     if (location.hash === '#device') {
       returnToRabbit = true;
-      demo.querySelector('.d4-device .cozie-dock-entry')?.click();
+      if (phone.dataset.deviceAssistant === 'list') {
+        window.dispatchEvent(new CustomEvent('device-assistant-open-cozie', { detail: rabbit }));
+      } else {
+        demo.querySelector('.d4-device .cozie-dock-entry')?.click();
+      }
     } else {
       window.dispatchEvent(new Event('cozie-prototype-open-dock'));
     }
@@ -93,6 +101,7 @@
   });
 
   window.addEventListener('hashchange', showTab);
+  window.addEventListener('device-assistant-view-change', showTab);
   new MutationObserver(showTab).observe(demo, { childList: true });
   new MutationObserver(showTab).observe(layer, { attributes: true, attributeFilter: ['class'] });
   layer.addEventListener('transitionend', showTab);

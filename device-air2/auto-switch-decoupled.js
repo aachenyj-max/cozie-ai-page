@@ -10,55 +10,6 @@
   }
   new MutationObserver(syncSystemBarColor).observe(document.getElementById('demo'), {childList:true,subtree:false,attributes:true});
 
-  var holdToFinish = null;
-  var holdToFinishPointer = null;
-  function cancelHoldToFinish() {
-    if (holdToFinish) clearTimeout(holdToFinish);
-    holdToFinish = null;
-    holdToFinishPointer = null;
-    var finish = document.querySelector('#demo .v4-finish');
-    if (finish) finish.classList.remove('holding');
-  }
-
-  function completeHoldToFinish() {
-    holdToFinish = null;
-    holdToFinishPointer = null;
-    window.Air2Report?.sample(state);
-    state.air2SessionEnded = true;
-    state.running = false;
-    state.paused = false;
-    state.modal = 'log';
-    if (typeof window.v4View === 'function') window.v4View();
-  }
-
-  document.addEventListener('pointerdown', function (event) {
-    var finish = event.target.closest && event.target.closest('#demo [data-v4="finish"]');
-    if (!finish || state.endingPending || state.air2CriticalBatteryActive || document.body.classList.contains('review-static')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    cancelHoldToFinish();
-    holdToFinishPointer = event.pointerId;
-    finish.classList.add('holding');
-    if (finish.setPointerCapture) {
-      try { finish.setPointerCapture(event.pointerId); } catch (_) {}
-    }
-    holdToFinish = setTimeout(completeHoldToFinish, 2000);
-  }, true);
-
-  document.addEventListener('pointerup', function (event) {
-    if (holdToFinishPointer == null || event.pointerId !== holdToFinishPointer) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    cancelHoldToFinish();
-  }, true);
-
-  document.addEventListener('pointercancel', function (event) {
-    if (holdToFinishPointer == null || event.pointerId !== holdToFinishPointer) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    cancelHoldToFinish();
-  }, true);
-
   document.addEventListener('click', function (event) {
     var finish = event.target.closest && event.target.closest('#demo [data-v4="finish"]');
     if (!finish) return;
@@ -90,11 +41,6 @@
       if (!state.selectedProgram) state.auto = air2AutoSwitchEnabled();
       resetModeFeedback();
     }
-    // A control-card tap changes the current phase, not the pumping method.
-    var modeButton = target.closest('#demo .auto-mode-card [data-v4="mode"]');
-    if (modeButton && modeButton.dataset.mode !== state.mode && state.controlNotice?.kind === 'auto') {
-      state.controlNotice = null;
-    }
   }, true);
 
   function deepExpressionState() {
@@ -125,13 +71,10 @@
     var moving = outgoingMode && elapsed < 360;
     var manual = !air2AutoSwitchEnabled();
     var title = manual ? 'Manual' : 'Auto Switch';
-    var glowing = !manual && state.running && mode === 'expression' &&
-      state.controlNotice?.kind === 'auto' && outgoingMode && elapsed < 3200;
     var clock = state.running || state.paused
       ? '<em class="auto-mode-clock" aria-label="Elapsed pumping time">' + time(state.timer) + '</em>'
       : '';
     return '<section class="auto-mode-card' + (manual ? '' : ' auto-mode-edge-sweep') +
-      (glowing ? ' auto-mode-glow' : '') +
       '" aria-labelledby="auto-mode-title" style="--mode-delay:-' + elapsed.toFixed(1) + 'ms">' +
       '<div class="auto-mode-head">' + (manual ? '<img src="./assets/pdcp-manual-header.svg" alt="">' : '') + '<h2 id="auto-mode-title" aria-live="polite">' + title + '</h2>' + clock +
       '<button type="button" data-v4="list" aria-label="Change pumping method">' +

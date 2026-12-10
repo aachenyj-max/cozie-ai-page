@@ -1,3 +1,10 @@
+@font-face {
+  font-family:"Cozie Reminder Aeonik";
+  src:local("Aeonik Soft Pro"), url("./report/fonts/AeonikSoftPro-Regular.otf") format("opentype");
+  font-weight:400;
+  font-display:swap;
+}
+
 :root {
   color-scheme: light;
   --page: #f9f7f5;
@@ -484,6 +491,14 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
 #prototype-device-view > air2-document { display: block; }
 .prototype-show-device body > :is(#app, #cozie-v1, .scenario-link) { visibility: hidden; }
 .prototype-show-device #prototype-device-view { opacity: 1; pointer-events: auto; }
+.prototype-home-discovery body > :is(.demo-trigger-root, .scenario-link, .cozie-scenarios) { visibility: hidden; }
+.prototype-show-device body:has(#air2-phone-shell[data-device-assistant]:is(:not([data-device-assistant="list"]), .cozie-sheet-open)) > .demo-trigger-root { display: none; }
+.prototype-show-device body:has(#air2-phone-shell.cozie-sheet-open .cozie-device-guide-sheet) > .demo-trigger-root { display: none; }
+@media (max-width:600px) {
+  .prototype-show-device body:has(#air2-phone-shell:is([data-device-assistant="list"], :not([data-device-assistant]):has(#demo > .d4-device))) > .demo-trigger-root {
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 74px));
+  }
+}
 @media (max-width:600px) {
   body.v1-fullscreen-chat { min-height:100dvh; }
   #cozie-v1[data-home-tab] { background:#f8f4ee; }
@@ -498,6 +513,32 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
   aspect-ratio: 402 / 874;
   pointer-events: none;
 }
+.da-on-home {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 34px;
+  pointer-events: auto;
+  font: 400 15px/20px -apple-system, BlinkMacSystemFont, "Avenir Next", Arial, sans-serif;
+}
+.da-on-home .da-scrim { position: absolute; inset: 0; background: #21061552; }
+.da-on-home .da-discovery {
+  position: absolute; inset: auto clamp(12px, 6.36%, 28px) max(16px, env(safe-area-inset-bottom));
+  min-height: 334px; padding: 27px 15px 15px; border-radius: 40px; background: #fff; text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+  animation: da-sheet-in 240ms ease-out both;
+}
+@keyframes da-sheet-in { from { translate: 0 calc(100% + 28px); } }
+.da-on-home h1 { color: #1f1f20; font-size: 24px; line-height: 34px; }
+.da-on-home p { margin-top: 4px; color: #777; }
+.da-on-home .da-device-photo { width: 120px; height: 120px; margin: 27px 0 16px; }
+.da-on-home .da-primary {
+  width: 100%; min-height: 48px; margin-top: auto; border-radius: 999px;
+  color: #fff; background: #363636; font-size: 16px; font-weight: 500;
+}
+@media (max-width:600px) { .da-on-home { border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) { .da-on-home .da-discovery { animation: none; } }
 #cozie-v1[data-shared-home] {
   overflow: hidden;
   border-radius: 34px;

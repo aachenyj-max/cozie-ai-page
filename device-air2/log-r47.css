@@ -30,7 +30,7 @@
   color:#770523;
   pointer-events:none;
 }
-.r47-single-amount .r47-voice-icon {
+.r47-single-amount .r47-log .r47-voice-icon {
   left:auto;
   right:calc(50% + 75px);
   transform:none;
@@ -38,33 +38,44 @@
 .r47-voice-icon {
   position:absolute;
   z-index:1;
-  bottom:0;
+  bottom:-4px;
   left:50%;
   transform:translateX(-50%);
   display:flex;
   align-items:center;
-  width:42px;
-  height:42px;
+  justify-content:center;
+  box-sizing:border-box;
+  width:48px;
+  height:48px;
   padding:0 9px;
   border-radius:999px;
-  border:0;
+  border:0.706px solid #ffadc5;
   background:#fff;
-  color:#171717;
-  overflow:hidden;
+
+  color:#fff;
+  overflow:visible;
   cursor:pointer;
   touch-action:none;
   user-select:none;
   -webkit-touch-callout:none;
 }
+.r47-voice-icon::before { content:''; position:absolute; width:70.59px; height:70.59px; left:50%; top:50%; transform:translate(-50%,-50%); background:url('./assets/voice-figma/shadow.svg') center / contain no-repeat; pointer-events:none; }
 .r47-voice-icon:focus-visible { outline:2px solid #bd8599; outline-offset:2px; }
 .r47-voice-icon[aria-pressed="true"] { width:66px; }
-.r47-voice-symbol { display:grid; place-items:center; width:24px; height:24px; flex:none; }
+.r47-voice-art { position:absolute; inset:0; border-radius:inherit; overflow:hidden; pointer-events:none; }
+.r47-voice-art span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background-repeat:no-repeat; background-position:center; background-size:contain; }
+.r47-voice-art-base { width:100%; height:100%; background-size:100% 100%!important; background-image:url('./assets/voice-figma/base.svg'); }
+.r47-voice-art-top { width:68.23px; height:68.23px; margin:-5px 0 0 -3px; background-image:url('./assets/voice-figma/glow-top.svg'); }
+.r47-voice-art-center { width:56.23px; height:56.23px; mix-blend-mode:multiply; background-image:url('./assets/voice-figma/glow-center.svg'); }
+.r47-voice-art-left { width:56.23px; height:56.23px; margin:-22px 0 0 -18px; background-image:url('./assets/voice-figma/glow-left.svg'); }
+.r47-voice-art-bottom { width:68.23px; height:68.23px; margin:22px 0 0 16px; background-image:url('./assets/voice-figma/glow-bottom.svg'); }
+.r47-voice-symbol { position:relative; display:grid; place-items:center; width:24px; height:24px; flex:none; }
 .r47-voice-symbol svg { width:22px; height:22px; }
 .r47-voice-icon[aria-pressed="true"] .r47-voice-symbol { visibility:hidden; }
 .r47-voice-details { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); opacity:0; }
 .r47-voice-icon[aria-pressed="true"] .r47-voice-details { opacity:1; }
 .r47-voice-bars { display:flex; align-items:center; gap:2px; height:14px; }
-.r47-voice-bars i { width:2px; height:2px; border-radius:999px; background:currentColor; }
+.r47-voice-icon .r47-voice-bars i { width:2px; height:2px; border-radius:999px; background:#fff; }
 
 @media (prefers-reduced-motion:no-preference) {
   .r47-voice-icon { transition:width .4s ease; }
@@ -94,6 +105,11 @@
   width:132px;
   height:149px;
   object-fit:fill;
+}
+.r47-log-vessel[data-r47-vessel] {
+  cursor:ns-resize;
+  touch-action:none;
+  user-select:none;
 }
 /* The milk SVG exported from Figma is a separate layer. Clip that original
    layer instead of recreating its surface with a CSS ellipse. */

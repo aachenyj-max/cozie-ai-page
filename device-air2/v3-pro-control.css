@@ -34,12 +34,17 @@
 }
 #demo .v3-pro-mode-card {
   display:grid;
+  grid-template-rows:36px minmax(0,1fr);
   flex:none;
   gap:8px;
   height:118px;
   padding:8px 16px 14px;
   border-radius:24px;
   background:white;
+}
+#demo .v3-pro-mode-card > .r49-boost__program {
+  align-self:center;
+  margin-inline:4px;
 }
 #demo .v3-pro-mode-heading {
   display:flex;

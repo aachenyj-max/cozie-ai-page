@@ -17,6 +17,7 @@ function v4ControlActions() {
 
 var v4Drag = null;
 var v4Hold = null;
+var v4HoldNeedsRender = false;
 var v4FitTimers = [];
 
 state.hasLogged = false;
@@ -126,7 +127,7 @@ function v4Fit() {
   const lrL = stage>=3, lrR=stage>=4;
   return `<div class="v4-overlay"><section class="v4-fit"><h2>Fit Check</h2><div class="v4-fit-chips">${checks.map((c,i)=>`<span class="v4-fit-chip ${active(i)?'wait':''}"><i>${done(i)?'✓':active(i)?'•':''}</i>${c}</span>`).join('')}</div><p class="v4-fit-copy">${stage===6?'Everything is ok !':state.fitAdjust&&stage===2?'Almost there. Follow the on-screen guide to make a small adjustment.':'Checking your fit…'}</p><div class="v4-fit-pumps"><div class="v4-fit-unit"><span class="hardware"><img src="./assets/figma-v2/home-pumps.png" alt=""></span><p>L ${lrL?'<i>✓</i>':''}</p></div><div class="v4-fit-unit right"><span class="hardware"><img src="./assets/figma-v2/home-pumps.png" alt=""></span>${state.fitAdjust&&stage===2?'<i class="v4-fit-guide"></i>':''}<p>R ${lrR?'<i>✓</i>':''}</p></div></div></section></div>`;
 }
-function v4Confirm(){return `<div class="v4-overlay"><section class="v4-confirm"><h2>Switch to Program?</h2><p>The timer will reset.</p><button data-v4="confirm">Confirm Switch</button><button data-v4="cancel">Not Now</button></section></div>`;}
+function v4Confirm(){return `<div class="v4-overlay v4-centered-overlay"><section class="v4-confirm"><h2>Switch to Program?</h2><p>The timer will reset.</p><button data-v4="confirm">Confirm Switch</button><button data-v4="cancel">Not Now</button></section></div>`;}
 function v4Log(){const l=state.milkL||7.1,r=state.milkR||7.1;return `<div class="v4-overlay"><section class="v4-log"><button class="v4-circle close" data-v4="control">×</button><h1>Log Pumping Amount</h1><p class="v4-log-date">Apr 1, 9:41 AM</p><div class="v4-amounts"><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="l">⌃<br>⌄</button></div><p class="v4-amount-number">${l.toFixed(1)}<small>oz</small></p></div><div class="v4-measure"><b>10 oz</b>${'<i></i>'.repeat(10)}<b>0</b></div><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="r">⌃<br>⌄</button></div><p class="v4-amount-number">${r.toFixed(1)}<small>oz</small></p></div></div><button class="v4-duration"><span>Duration</span><b>20 min　⌄</b></button><button class="v4-start v4-save" data-v4="save">Save</button></section></div>`;}
 function v4Logged(){return `<div class="v4-overlay"><section class="v4-logged"><img src="./assets/figma-v2/bunny-a.png" alt=""><h1>Logged</h1><p>Today's data has been updated.<br>Every little change means the baby is quietly growing.</p><i class="v4-home-indicator"></i></section></div>`;}
 function v4View(){
@@ -150,6 +151,7 @@ function v4View(){
     }
   } else if (previousList && state.page !== 'list') {
     previousList.querySelector('.rr-list-underlay').replaceChildren();
+    previousList.querySelector(':scope > .v4-centered-overlay')?.remove();
     previousList.inert = true;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       previousList.classList.remove('rr-list-entering');
@@ -165,10 +167,41 @@ function v4View(){
 
 view=v4View;
 function v4RunFit(){v4FitTimers.forEach(clearTimeout);v4FitTimers=[];state.modal='fit';state.fitStage=0;v4View();[1,2,3,4,5,6,7,8,9,10].forEach((stage,index)=>v4FitTimers.push(setTimeout(()=>{state.fitStage=stage;v4View();if(stage===10)setTimeout(()=>{state.modal=null;state.running=true;state.paused=false;v4View();},450)},(index+1)*650)));}
-function v4StartHold(button){if(v4Hold)return;button.classList.add('holding');v4Hold=setTimeout(()=>{v4Hold=null;state.running=false;state.modal='log';v4View();},900)}
-function v4CancelHold(){if(!v4Hold)return;clearTimeout(v4Hold);v4Hold=null;root.querySelector('.v4-finish')?.classList.remove('holding')}
-root.addEventListener('pointerdown',event=>{const drag=event.target.closest('[data-v4-drag]');const finish=event.target.closest('[data-v4="finish"]');if(finish){event.preventDefault();v4StartHold(finish);return}if(!drag)return;event.preventDefault();v4Drag={kind:drag.dataset.v4Drag,side:drag.dataset.side,startY:event.clientY,l:state.levelL,r:state.levelR};drag.setPointerCapture?.(event.pointerId)},true);
+function v4StartHold(button, event) {
+  if (v4Hold || event.button !== 0 || !state.running || state.modal ||
+      state.endingPending || state.air2CriticalBatteryActive ||
+      document.body.classList.contains('review-static')) return;
+  root.setPointerCapture(event.pointerId);
+  button.classList.add('holding');
+  const timer = setTimeout(() => {
+    v4Hold = null;
+    v4HoldNeedsRender = false;
+    button.classList.remove('holding');
+    if (state.page !== 'control' || !state.running || state.modal) return;
+    window.Air2Report?.sample(state);
+    state.air2SessionEnded = true;
+    state.running = false;
+    state.paused = false;
+    state.modal = 'log';
+    v4View();
+  }, 2000);
+  v4Hold = {timer, pointerId: event.pointerId, button};
+}
+function v4CancelHold(event) {
+  if (!v4Hold || ('pointerId' in event && event.pointerId !== v4Hold.pointerId)) return;
+  clearTimeout(v4Hold.timer);
+  v4Hold.button.classList.remove('holding');
+  v4Hold = null;
+  if (v4HoldNeedsRender) {
+    v4HoldNeedsRender = false;
+    v4View();
+  }
+}
+root.addEventListener('pointerdown',event=>{const drag=event.target.closest('[data-v4-drag]');const finish=event.target.closest('[data-v4="finish"]');if(finish){event.preventDefault();v4StartHold(finish,event);return}if(!drag)return;event.preventDefault();v4Drag={kind:drag.dataset.v4Drag,side:drag.dataset.side,startY:event.clientY,l:state.levelL,r:state.levelR};drag.setPointerCapture?.(event.pointerId)},true);
 root.addEventListener('pointermove',event=>{if(!v4Drag)return;const delta=clamp(Math.round((v4Drag.startY-event.clientY)/28),-3,3);if(v4Drag.kind==='level'){const key=v4Drag.side==='l'?'levelL':'levelR';state[key]=clamp((v4Drag.side==='l'?v4Drag.l:v4Drag.r)+delta,1,9)}else{state.levelL=clamp(v4Drag.l+delta,1,9);state.levelR=clamp(v4Drag.r+delta,1,9)}},true);
-root.addEventListener('pointerup',()=>{if(v4Drag){v4Drag=null;v4View()}v4CancelHold()},true);root.addEventListener('pointercancel',()=>{v4Drag=null;v4CancelHold()},true);
+root.addEventListener('pointerup',event=>{if(v4Drag){v4Drag=null;v4View()}v4CancelHold(event)},true);
+root.addEventListener('pointercancel',event=>{v4Drag=null;v4CancelHold(event)},true);
+root.addEventListener('lostpointercapture',v4CancelHold);
+window.addEventListener('blur',v4CancelHold);
 root.addEventListener('click',event=>{const el=event.target.closest('[data-v4]');if(!el)return;event.preventDefault();event.stopImmediatePropagation();const action=el.dataset.v4;if(action==='device'){state.page='device';state.modal=null}if(action==='home'){state.page='home';state.modal=null}if(action==='control'){state.page='control';state.modal=null}if(action==='start'){v4RunFit();return}if(action==='mode'){state.mode=el.dataset.mode;state.selectedProgram=null}if(action==='auto'&&window.Air2PumpModels?.supportsAutoSwitch()!==false){state.auto=!state.auto}if(action==='speed'){state.speed=Number(el.dataset.speed)}if(action==='pause'){state.paused=!state.paused}if(action==='list'){state.page='list'}if(action==='manual'){state.mode=el.dataset.mode;state.selectedProgram=null;state.page='control'}if(action==='toggle-program'){state.listExpanded=state.listExpanded==='Milk Boost'?null:'Milk Boost'}if(action==='choose-program'){state.modal='confirm'}if(action==='confirm'){state.modal=null;state.page='control';state.selectedProgram='Milk Boost';state.rhythmSequence=null;state.rhythmDurations=null;state.reportRhythmStages=null;state.rhythmIndex=0;state.rhythmStageStartedAt=0;state.mode='stimulation';state.auto=window.Air2PumpModels?.supportsAutoSwitch()!==false;state.timer=0;state.running=true;state.paused=false}if(action==='cancel'){state.modal=null}if(action==='milk'){const key=el.dataset.side==='l'?'milkL':'milkR';state[key]=+(Math.max(7.1,state[key])+.1).toFixed(1)}if(action==='save'){state.modal='logged';state.hasLogged=true;setTimeout(()=>{if(state.modal==='logged'){state.modal=null;state.page='home';v4View()}},3300)}v4View()},true);
 v4View();

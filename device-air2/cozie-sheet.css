@@ -66,7 +66,8 @@
 .cozie-sheet-fullscreen .cozie-sheet-close { top: calc(var(--cozie-status-space) + 3px); }
 .is-open .cozie-sheet {
   transform: translateY(var(--cozie-drag, 0px));
-  transition: transform 360ms cubic-bezier(.2, .75, .22, 1);
+  transition: transform 360ms cubic-bezier(.2, .75, .22, 1),
+    top 360ms cubic-bezier(.2, .75, .22, 1), border-radius 360ms ease-out;
 }
 .is-open .cozie-sheet-scrim { opacity: var(--cozie-scrim, .24); }
 #air2-phone-shell.cozie-sheet-open > .cozie-status-bar { z-index:201; }
@@ -96,14 +97,15 @@
 }
 .cozie-sheet-close:active { background: #fff; }
 .cozie-sheet-close img { width: 24px; height: 24px; }
+.cozie-rabbit-sheet { container-type:inline-size; }
 .cozie-rabbit-sheet :is(.cozie-sheet-expand, .cozie-sheet-close) {
   position:absolute;
   z-index:1;
-  top:26px;
+  top:calc(26 / 402 * 100cqw);
   display:grid;
   place-items:center;
-  width:44px;
-  height:44px;
+  width:calc(44 / 402 * 100cqw);
+  height:calc(44 / 402 * 100cqw);
   padding:0;
   border:1px solid #ffffffb3;
   border-radius:50%;
@@ -111,14 +113,26 @@
   box-shadow:inset 0 0 0 1px #240f1b0d, 0 8px 15px #00000005;
   cursor:pointer;
 }
-.cozie-rabbit-sheet .cozie-sheet-close { right:18px; }
-.cozie-rabbit-sheet .cozie-sheet-expand { right:74px; }
+.cozie-rabbit-sheet .cozie-sheet-close { right:calc(18 / 402 * 100cqw); }
+.cozie-rabbit-sheet .cozie-sheet-expand { right:calc(74 / 402 * 100cqw); }
+.cozie-rabbit-sheet .cozie-sheet-close img { scale:calc(100cqw / 402px); }
 .cozie-sheet-expand[hidden] { display:none; }
-.cozie-sheet-expand img { width:48px; height:48px; margin:-3px; mix-blend-mode:multiply; pointer-events:none; }
-.cozie-sheet-expand:focus-visible { outline:2px solid #97002d; outline-offset:2px; }
-.cozie-sheet-fullscreen .cozie-rabbit-sheet :is(.cozie-sheet-expand, .cozie-sheet-close) {
-  top:calc(var(--cozie-status-space) + 3px);
+.cozie-rabbit-sheet .cozie-sheet-expand {
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(#f4dade, #fff5f6);
 }
+.cozie-sheet-expand img {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:calc(48 / 402 * 100cqw);
+  height:calc(48 / 402 * 100cqw);
+  transform:translate(-50%, -50%) rotate(90deg);
+  mix-blend-mode:multiply;
+  pointer-events:none;
+}
+.cozie-sheet-expand:focus-visible { outline:2px solid #97002d; outline-offset:2px; }
 .cozie-sheet-focus-end { position:absolute; width:1px; height:1px; overflow:hidden; }
 .cozie-sheet-frame { display: block; width: 100%; height: 100%; border: 0; }
 .cozie-sheet-history-open .cozie-sheet-grip {

@@ -1,6 +1,7 @@
 import { figmaFrames } from './v1-frames.js';
 import { v1ReferenceCss } from './v1-reference.js';
 import { sourcePdfs } from './fixtures.js';
+import { v1PostpartumHome, v1PostpartumStyles } from './home-postpartum.js';
 
 const v1Groups = [
   ['Data & Memory', [
@@ -29,15 +30,17 @@ const v1Groups = [
   ]],
 ];
 const v1OnboardingScenes = new Set(['intro','health','checkup','care','chat','mom','baby','personal']);
-const v1FullscreenChatScenes = new Set(['intro','chat']);
+const v1FullscreenChatScenes = new Set(['intro','chat','chat-motion']);
 const v1Scenes = Object.fromEntries(v1Groups.flatMap(([, list]) => list.map(row => [row[0], row])));
 v1Scenes.mom = ['mom',2500,'Memory · Clare'];
 v1Scenes.baby = ['baby',2769,'Memory · Bonnie'];
 v1Scenes.care = ['care',2639,'Care log permissions'];
 v1Scenes.chat = ['chat',2587,'Cozie AI conversation'];
+v1Scenes['chat-motion'] = ['chat-motion',2587,'Work Pumping Checklist'];
 const v1MascotPath = 'assets/v1/149a74dacb20d6479fde5cfc.png';
 const v1Host = document.querySelector('#cozie-v1');
 const v1InSheet = window.parent !== window && new URLSearchParams(location.search).get('cozie') === 'sheet';
+const v1InReportDemo = v1InSheet && new URLSearchParams(location.search).get('reportDemo') === '1';
 if (v1InSheet) document.body.classList.add('cozie-in-sheet');
 const v1Shadow = v1Host.attachShadow({ mode: 'open' });
 const v1Styles = document.createElement('style');
@@ -46,6 +49,7 @@ v1Shadow.append(v1Styles);
 CozieStatusBar.install(v1Shadow);
 const v1Ui = document.createElement('style');
 v1Ui.textContent = `
+  ${v1PostpartumStyles}
   :host { color:#240f1b; color-scheme:light; --cozie-brand:#770523; }
   .v1-canvas { width:402px; position:absolute; inset:0 auto auto 0; transform-origin:0 0; overflow:hidden; font-family:"Aeonik Soft Pro","Avenir Next",Arial,sans-serif; }
   .prototype-home-page { border:0 !important; border-radius:0 !important; }
@@ -55,6 +59,31 @@ v1Ui.textContent = `
   .v1-canvas[data-sheet="flow"] > :first-child { background-image:none !important; }
   .v1-canvas[data-sheet] :is([data-name="Shell/Status bar"], [data-name="Status bar - iPhone"], [data-name="Shell/Home indicator"], [data-name="Tab Bar - iPhone"], [data-name^="Shell/Tab bar"], .v1-night-tabs) { display:none; }
   .v1-canvas[data-sheet] [data-name="Shell/Top bar"] { left:0; }
+  .v1-canvas[data-sheet] [data-node-id="1:5274"] { left:72px; }
+
+  .v1-chat-topic { position:absolute; inset:0 123px 0 67px; align-content:center; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; font-weight:600; visibility:visible; }
+  .v1-chat-topic::before { content:""; display:inline-block; width:12px; height:12px; margin-right:7px; border-radius:50%; background:linear-gradient(90deg,#ffd4dc,#f29bae); vertical-align:-1px; }
+  [data-sheet] .v1-chat-topic { right:122px; }
+  .v1-packing-chat .v1-progress::before { display:none; }
+  .v1-packing-chat [data-name="Shell/Input bar"] { height:calc(52px + var(--composer-extra, 0px)); }
+  .v1-canvas[data-fullscreen-chat] > .v1-packing-chat .v1-conversation { bottom:calc(86px + var(--composer-extra, 0px)); }
+  .v1-packing-chat textarea.v1-composer-entry {
+    box-sizing:border-box; inset-block:50% auto; transform:translateY(-50%);
+    height:20px; padding:0; line-height:20px; resize:none;
+    overflow-y:auto; overflow-x:hidden; overflow-wrap:anywhere; scrollbar-width:none;
+  }
+  .v1-packing-chat [data-name="Shell/Input bar"] > :is(.v1-send,[data-node-id="1:40"]) {
+    top:50%; transform:translateY(-50%);
+  }
+  .v1-thinking-dots { display:inline-flex; gap:4px; }
+  .v1-thinking-dots i { width:6px; height:6px; border-radius:50%; background:#b63355; }
+  @media (prefers-reduced-motion:no-preference) {
+    .v1-thinking-dots i { animation:v1-pulse 450ms ease-in-out infinite alternate; }
+    .v1-thinking-dots i:nth-child(2) { animation-delay:90ms; }
+    .v1-thinking-dots i:nth-child(3) { animation-delay:180ms; }
+    .v1-packing-chat .v1-turn:last-child .v1-user-bubble { animation:v1-send-bubble 220ms ease-out both; }
+  }
+  @keyframes v1-send-bubble { from { opacity:0; translate:0 6px; } }
   .v1-canvas[data-rabbit-toolbar] [data-name="Shell/Top bar"] { visibility:hidden; }
   .v1-canvas[data-sheet] [data-name="Shell/Top bar"] > [aria-label="New chat"] { left:auto; right:70px; }
   .v1-canvas[data-sheet="flow"] [data-name="Shell/Input bar"] { top:auto; bottom:22px; }
@@ -171,6 +200,18 @@ v1Ui.textContent = `
   .v1-persistent-skills button { display:flex; flex:none; gap:6px; align-items:center; height:40px; padding:0 12px; border:0; border-radius:100px; background:white; color:#240f1b; font:400 14px/18px "Aeonik Soft Pro","Avenir Next",Arial,sans-serif; white-space:nowrap; cursor:pointer; }
   .v1-persistent-skills button:focus-visible { outline:2px solid #770523; outline-offset:-2px; }
   .v1-persistent-skills img { width:18px; height:18px; object-fit:contain; }
+  .v1-persistent-skills .v1-feature-guide-skill { border:1px solid white; backdrop-filter:blur(10px); letter-spacing:.28px; }
+  .v1-persistent-skills .v1-feature-guide-spotlight {
+    background:#fae2eb; color:#770523; border-color:#a94f68;
+    box-shadow:inset 0 0 0 1px #a94f68;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .v1-feature-guide-spotlight { animation:v1-guide-spotlight .85s ease-out 2; }
+    @keyframes v1-guide-spotlight { 50% { background:#f5c6d6; } }
+  }
+  .v1-persistent-skills .v1-feature-guide-skill img { width:15px; height:15px; object-fit:cover; }
+  .v1-persistent-skills .v1-quick-start-guide-skill { border:1px solid white; backdrop-filter:blur(10px); letter-spacing:.28px; }
+  .v1-persistent-skills .v1-quick-start-guide-skill img { width:16px; height:16px; }
   .v1-quick-actions { visibility:hidden; pointer-events:none; }
   .v1-canvas[data-fullscreen-chat] > :first-child .v1-conversation, .v1-canvas[data-sheet="flow"] .v1-conversation { bottom:136px; }
   .v1-quick-actions { right:0; overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain; padding:2px 15px 2px 0; scroll-padding-right:15px; user-select:none; }
@@ -310,18 +351,23 @@ const v1Canvas = document.createElement('div');
 v1Canvas.className = 'v1-canvas';
 v1Shadow.append(v1Canvas);
 
-const v1State = {
+const v1MainState = {
   scene: '', health: [true, true, false], healthConnected: false, care: false, monitor: true,
   memory: true, notes: {}, forgotten: {}, batchDraft: null, batchReview: null,
 };
+let v1State = v1MainState;
+let v1PackingState;
 const v1StoredKeys = ['health','healthConnected','care','monitor','reportReady','memory','notes','forgotten',
-  'mood','diaryNote','diaryEntries','firstBabyPhoto','welcomeSeen','deliveryTime','deliveryOff','fewerInsights','insightDay','reminders','conversation','workChecklist'];
+  'mood','diaryNote','diaryEntries','firstBabyPhoto','welcomeSeen','deliveryTime','deliveryOff','fewerInsights','insightDay','reminders','conversation','workChecklist','postpartumWeight'];
 try {
   const stored = JSON.parse(localStorage.getItem('cozie-v1-design') || '{}');
   for (const key of v1StoredKeys) if (stored[key] !== undefined) v1State[key] = stored[key];
 } catch {}
 let v1PumpSessionId = null;
+let v1GettingStartedEntry = false;
+let v1DeviceGuideEntry = false;
 const v1Save = () => {
+  if (v1State === v1PackingState) return;
   try {
     if (v1PumpSessionId) { localStorage.setItem('cozie-pump-chat:' + v1PumpSessionId,JSON.stringify(v1State.conversation || [])); return; }
     const stored = JSON.parse(localStorage.getItem('cozie-v1-design') || '{}');
@@ -479,7 +525,7 @@ function v1ClearResponse() {
   v1Response = null;
   v1StoppedResponse = null;
 }
-function v1Generate({ scene = 'chat', question, steps, text, done, stopped, index }) {
+function v1Generate({ scene = v1State === v1PackingState ? 'chat-motion' : 'chat', question, steps, text, done, stopped, index }) {
   if (v1Response) return;
   v1StoppedResponse = null;
   const response = { scene, question, steps, text, index, status:steps[0], partial:null, done, stopped };
@@ -494,7 +540,7 @@ function v1Generate({ scene = 'chat', question, steps, text, done, stopped, inde
   };
   update(1080,() => {
     response.status = steps[1];
-    v1Canvas.querySelectorAll('.v1-progress').forEach(node => { node.textContent = response.status; });
+    v1Canvas.querySelectorAll('.v1-progress').forEach(node => { (node.querySelector('.v1-progress-label') || node).textContent = response.status; });
     update(1220,() => {
       const output = typeof text === 'function' ? text() : text;
       if (!output || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
@@ -528,7 +574,15 @@ function v1ResponseMarkup(response) {
   const pending = response === v1Response;
   const line = v1Element('p',pending ? response.partial ?? response.status : 'Response stopped.',
     pending && response.partial === null ? 'v1-progress' : '');
-  if (pending && response.partial === null) line.setAttribute('role','status');
+  if (pending && response.partial === null) {
+    line.setAttribute('role','status');
+    if (v1State === v1PackingState) {
+      const dots = v1Element('span', undefined, 'v1-thinking-dots');
+      dots.setAttribute('aria-hidden', 'true');
+      dots.append(...Array.from({length:3}, () => v1Element('i')));
+      line.replaceChildren(dots, v1Element('span', response.status, 'v1-progress-label'));
+    }
+  }
   const nodes = [line];
   if (!pending) nodes.push(v1ConversationButton('Retry',() => v1Generate(response),'v1-progress-retry'));
   return nodes;
@@ -544,6 +598,10 @@ function v1ResetChat() {
   v1Save();
 }
 function v1NewChat() {
+  if (v1State === v1PackingState) {
+    v1StartPackingDemo();
+    return;
+  }
   v1ResetChat();
   v1Go('intro');
 }
@@ -555,12 +613,40 @@ function v1EnterCozie() {
   v1Go('intro');
 }
 function v1CloseFullscreenChat() {
+  if (v1State.scene === 'chat-motion') {
+    location.hash = v1MotionReturn;
+    return;
+  }
   const destination = v1State.chatReturn || 'nudge';
   v1State.chatReturn = null;
   v1Go(destination);
 }
+let v1MotionReturn = '#v1/nudge';
+window.addEventListener('cozie-chat-motion-demo', () => {
+  if (location.hash !== '#v1/chat-motion') v1MotionReturn = location.hash || '#v1/nudge';
+  v1StartPackingDemo();
+});
+function v1StartPackingDemo() {
+  v1ClearResponse();
+  v1PackingState = undefined;
+  v1Go('chat-motion');
+}
+
+function v1ChatTopic(topbar, key) {
+  if (!topbar || !['intro','chat','chat-motion'].includes(key)) return;
+  const latest = v1State.conversation?.at(-1);
+  const question = v1Response?.question || v1StoppedResponse?.question || latest?.question;
+  const topic = question && (latest?.question === question ? latest : v1ConversationReply(question));
+  const title = key === 'chat-motion' ? v1Scenes[key][2] : key === 'intro' ? 'New conversation' :
+    (topic?.checklist ? 'Work Pumping Checklist' : v1ConversationTopics[topic?.topic]?.title) ||
+    v1State.diaryReply?.[0] || question || 'New conversation';
+  const heading = v1Element('h1', title, 'v1-chat-topic');
+  heading.title = title;
+  topbar.append(heading);
+}
+
 function v1OpenHistory() {
-  v1State.historyReturn = v1State.scene;
+  v1MainState.historyReturn = v1State.scene;
   v1Go('sidebar');
 }
 function v1CloseHistory() {
@@ -610,7 +696,7 @@ function v1Chat() {
       if (index === turns.length - 1) {
         const suggestions = topic?.suggestions || [];
         const available = suggestions.filter(question => !asked.has(v1QuestionKey(question))).slice(0,3);
-        if (available.length) article.append(v1SuggestedQuestions(available));
+        if (available.length && (!turn.checklist || v1State !== v1PackingState)) article.append(v1SuggestedQuestions(available));
       }
     }
     content.append(article);
@@ -691,7 +777,7 @@ function v1AddConversationTurn(question, reply) {
   (v1State.conversation ??= []).push({ question, ...reply });
   v1Save();
   v1State.chatFocus = 'composer';
-  v1Go('chat');
+  v1Go(v1State === v1PackingState ? 'chat-motion' : 'chat');
 }
 
 function v1ConversationButton(label, onClick, className) {
@@ -815,6 +901,7 @@ function v1Checklist() {
   updateCount();
   card.append(title,count);
   const syncPlan = action => {
+    if (v1State === v1PackingState) return true;
     const detail = { action, items:v1ChecklistItems, checked:checklist.checked };
     dispatchEvent(new CustomEvent('cozie:v1-legacy',{ detail }));
     return detail.saved;
@@ -840,7 +927,12 @@ function v1Checklist() {
   }
   const actions = v1Element('div',undefined,'v1-guide-actions');
   const save = v1ConversationButton(checklist.saved ? 'View saved plan' : 'Save to my plan',() => {
-    if (checklist.saved) return v1Legacy('work-checklist');
+    if (checklist.saved) {
+      if (v1State !== v1PackingState) return v1Legacy('work-checklist');
+      const list = v1Element('ul');
+      for (const index of checklist.checked) list.append(v1Element('li', v1ChecklistItems[index]));
+      return v1Dialog('AI Lactation Plan', list);
+    }
     if (!syncPlan('save-work-checklist')) return v1Toast('Couldn’t save your plan. Try again.');
     checklist.saved = true;
     v1Save();
@@ -871,6 +963,11 @@ function v1Draft(text) {
     question:value, text, done,
     steps:['Thinking…',lookup ? 'Checking ' + lookup + '…' : 'Preparing your reply…'],
   });
+  if (v1State === v1PackingState) {
+    const reply = v1ConversationReply(value) || {reply:'Ask about planning a workday pumping schedule or what to pack.'};
+    const text = reply.followUp ? v1ConversationTopics[reply.topic].intro : reply.reply;
+    return generate(() => v1AddConversationTurn(value,reply),text);
+  }
   for (const [pattern, key] of [
     [/checkup|health report/i,'report'],[/apple health/i,'health'],
     [/baby monitor/i,'monitor'],[/care log/i,'care'],
@@ -905,26 +1002,35 @@ function v1Composer() {
   const label = [...bar.querySelectorAll('p')].find(node => node.textContent.trim() === 'Chat with Cozie');
   if (!label) return;
   label.hidden = true;
-  const input = document.createElement('input');
+  const isPacking = v1State === v1PackingState;
+  const input = document.createElement(isPacking ? 'textarea' : 'input');
+  if (isPacking) input.rows = 1;
   input.className = 'v1-composer-entry';
   input.placeholder = 'Chat with Cozie';
   input.setAttribute('aria-label',input.placeholder);
   bar.append(input);
   const icons = [...bar.children].filter(child => child.querySelector('img'));
-  v1Clickable(icons[0], 'Add attachment', () => v1PickBatch(input.value));
-  v1Clickable(icons.at(-1), 'Voice input', () => {
-    if (!v1OnboardingScenes.has(v1State.scene)) return v1Legacy('voice');
-    v1Dialog('Voice input',v1Buttons([['Use sample question',() => v1Ask(v1SleepQuestion),true]]));
-  });
-  const inChat = v1State.scene === 'chat';
+  if (!isPacking) {
+    v1Clickable(icons[0], 'Add attachment', () => v1PickBatch(input.value));
+    v1Clickable(icons.at(-1), 'Voice input', () => {
+      if (!v1OnboardingScenes.has(v1State.scene)) return v1Legacy('voice');
+      v1Dialog('Voice input',v1Buttons([['Use sample question',() => v1Ask(v1SleepQuestion),true]]));
+    });
+  }
+  const inChat = ['chat','chat-motion'].includes(v1State.scene);
+  let finishTyping;
   const submit = () => {
+    finishTyping?.();
     if (!input.value.trim()) return;
     const value = input.value;
     v1State.chatDraft = '';
     v1Draft(value);
   };
   input.onkeydown = event => {
-    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit(); }
+    if (event.key === 'Enter' && !event.isComposing && !(isPacking && event.shiftKey)) {
+      event.preventDefault();
+      submit();
+    }
   };
   if (v1Response) {
     input.disabled = true;
@@ -939,13 +1045,47 @@ function v1Composer() {
   bar.append(send);
   if (inChat) input.value = v1State.chatDraft || '';
   const update = () => {
+    if (isPacking) {
+      input.style.height = '20px';
+      const height = Math.max(20, Math.min(40, input.scrollHeight));
+      input.style.height = height + 'px';
+      bar.closest('.v1-packing-chat').style.setProperty('--composer-extra', (height - 20) + 'px');
+    }
     if (inChat) v1State.chatDraft = input.value;
     send.hidden = !input.value.trim();
-    if (icons.at(-1)) icons.at(-1).hidden = !send.hidden;
+    if (icons.at(-1)) icons.at(-1).hidden = isPacking || !send.hidden;
     const suggestions = v1Canvas.querySelector('.v1-suggested');
     if (suggestions) suggestions.hidden = Boolean(input.value);
   };
   input.oninput = update;
+  if (isPacking && v1State.typeSample) {
+    v1State.typeSample = false;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const sample = input.value;
+      input.value = '';
+      let startedAt;
+      let frame;
+      finishTyping = () => {
+        cancelAnimationFrame(frame);
+        finishTyping = undefined;
+        input.value = sample;
+        update();
+      };
+      input.addEventListener('focus', () => finishTyping?.(), {once:true});
+      const type = now => {
+        if (!input.isConnected || location.hash !== '#v1/chat-motion') return;
+        startedAt ??= now + 180;
+        const length = Math.min(sample.length, Math.max(0, 1 + Math.floor((now - startedAt) / 32)));
+        if (length === sample.length) return finishTyping();
+        if (length !== input.value.length) {
+          input.value = sample.slice(0, length);
+          update();
+        }
+        frame = requestAnimationFrame(type);
+      };
+      frame = requestAnimationFrame(type);
+    }
+  }
   update();
   if (!inChat) return;
   const focus = v1State.chatFocus;
@@ -2128,10 +2268,31 @@ function v1PersistentSkills() {
   const strip = v1Element('div',undefined,'v1-persistent-skills');
   strip.setAttribute('role','group');
   strip.setAttribute('aria-label','Cozie skills');
-  for (const [label, icon] of [['Lactation Plan','quick-lactation.svg'],['BB Sleep Forecast','quick-sleep.svg'],['Smart Log','quick-log.svg']]) {
-    const button = v1ConversationButton(undefined,() => v1OpenSkill(label));
+  const firstSkill = v1GettingStartedEntry
+    ? ['Feature guide','assets/quick-feature-guide.png']
+    : v1DeviceGuideEntry ? ['Quick start guide','assets/quick-start-guide.png'] : ['Lactation Plan','assets/v1/quick-lactation.svg'];
+  const skills = [firstSkill, ['BB Sleep Forecast','assets/v1/quick-sleep.svg'], ['Smart Log','assets/v1/quick-log.svg']];
+  for (const [label, icon] of skills) {
+    const isFeatureGuide = label === 'Feature guide';
+    const isQuickStartGuide = label === 'Quick start guide';
+    const button = v1ConversationButton(undefined, () => {
+      if (isQuickStartGuide) {
+        window.parent.postMessage('cozie-open-device-quick-guide', location.protocol === 'file:' ? '*' : location.origin);
+        return;
+      }
+      if (!isFeatureGuide) return v1OpenSkill(label);
+      window.parent.postMessage('cozie-open-getting-started-guide', location.protocol === 'file:' ? '*' : location.origin);
+    });
+    if (isFeatureGuide) {
+      button.classList.add('v1-feature-guide-skill');
+      if (v1InReportDemo) button.classList.add('v1-feature-guide-spotlight');
+    }
+    if (isQuickStartGuide) {
+      button.classList.add('v1-quick-start-guide-skill');
+      if (v1InReportDemo) button.classList.add('v1-feature-guide-spotlight');
+    }
     const image = document.createElement('img');
-    image.src = v1Asset('assets/v1/' + icon); image.alt = '';
+    image.src = v1Asset(icon); image.alt = '';
     button.append(image,document.createTextNode(label));
     strip.append(button);
   }
@@ -2277,8 +2438,9 @@ function v1Fit(height) {
   const flow = v1InSheet && ['intro','chat','health','care','checkup','personal','experts','quote','points'].includes(v1State.scene);
   const fullscreenMobile = v1Canvas.hasAttribute('data-fullscreen-chat') && viewportWidth <= 600;
   const mobileHome = !v1InSheet && v1State.scene === 'nudge' && viewportWidth <= 600;
-  const fit = Math.min(viewportWidth / 402, viewportHeight / (flow || fullscreenMobile ? 240 : height - statusHeight), v1InSheet || fullscreenMobile ? Infinity : 1);
-  if (fullscreenMobile && fit) height = viewportHeight / fit;
+  const fit = sharedHome && mobileHome ? viewportWidth / 402 :
+    Math.min(viewportWidth / 402, viewportHeight / (flow || fullscreenMobile ? 240 : height - statusHeight), v1InSheet || fullscreenMobile ? Infinity : 1);
+  if ((fullscreenMobile || sharedHome && mobileHome) && fit) height = viewportHeight / fit;
   if (v1InSheet && fit) {
     v1Canvas.dataset.sheet = flow ? 'flow' : 'fixed';
     v1Canvas.style.top = -statusHeight * fit + 'px';
@@ -2325,6 +2487,15 @@ function v1SlideChatOver(previousPage, previousBounds, previousSize) {
 }
 function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.hash) {
   const [namespace, screen] = hash.slice(1).split('/');
+  if (namespace === 'v1' && screen === 'chat-motion') {
+    if (!v1PackingState) {
+      v1PackingState = { ...v1MainState, conversation:[], diaryReply:null, chatFocus:null,
+        chatDraft:v1ConversationTopics.work.sample, typeSample:true, workChecklist:{checked:[]} };
+    }
+    v1State = v1PackingState;
+  } else {
+    v1State = v1MainState;
+  }
   if ((namespace === 'legacy' && [undefined,'community','me'].includes(screen)) ||
       (namespace === 'scene' && screen === 'mvp')) {
     history.replaceState(null,'','#v1/nudge');
@@ -2373,13 +2544,13 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   v1Fit(frame?.[3] || 874);
   document.title = 'Cozie AI 1.0';
   if (key === 'index') { v1Canvas.replaceChildren(); v1Index(); return; }
-  v1Canvas.innerHTML = v1Markup(figmaFrames[frame[1]]);
   if (key === 'nudge' && document.documentElement.classList.contains('prototype-tab-host')) {
     v1Host.setAttribute('data-shared-home', '');
-    v1Canvas.firstElementChild.classList.add('prototype-home-page');
-  } else {
-    v1Host.removeAttribute('data-shared-home');
+    v1PostpartumHome();
+    return;
   }
+  v1Host.removeAttribute('data-shared-home');
+  v1Canvas.innerHTML = v1Markup(figmaFrames[frame[1]]);
   const statusBar = v1Canvas.querySelector('[data-name="Shell/Status bar"],[data-name="Status bar - iPhone"]');
   if (statusBar) statusBar.innerHTML = CozieStatusBar.markup(key.startsWith('night'));
   v1Canvas.firstElementChild.setAttribute('aria-label',frame[2]);
@@ -2407,6 +2578,13 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
     v1Clickable(close,'Close Cozie AI',v1CloseFullscreenChat);
     topbar.append(close);
   }
+  v1ChatTopic(topbar, key);
+  if (key === 'chat-motion') {
+    v1Canvas.firstElementChild.classList.add('v1-packing-chat');
+    v1Chat();
+    v1Composer();
+    return;
+  }
   v1BindTabBar();
   if (key === 'chat') v1Chat();
   v1Composer();
@@ -2423,8 +2601,14 @@ function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.ha
   if (previousSize?.width) v1SlideChatOver(previousPage, previousBounds, previousSize);
 }
 window.addEventListener('hashchange', event => {
-  if (location.hash === '#device') return;
-  if (new URL(event.oldURL).hash === '#device' && !v1Host.hidden &&
+  if (location.hash === '#device') {
+    if (v1State === v1PackingState) {
+      v1ClearResponse();
+      v1State = v1MainState;
+    }
+    return;
+  }
+  if (!v1Canvas.querySelector('.v1-packing-chat') && new URL(event.oldURL).hash === '#device' && !v1Host.hidden &&
       (location.hash || '#v1/nudge') === '#v1/' + v1State.scene) return;
   v1Render();
 });
@@ -2476,17 +2660,48 @@ function v1OpenPumpAlert(alert) {
 if (v1InSheet) window.addEventListener('message', event => {
   const parentOrigin = location.protocol === 'file:' ? 'null' : location.origin;
   if (event.source !== window.parent || event.origin !== parentOrigin) return;
+  if (event.data?.type === 'report-demo-locate-guide' && v1InReportDemo) {
+    const rect = v1Canvas.querySelector('.v1-feature-guide-spotlight')?.getBoundingClientRect();
+    if (rect) {
+      window.parent.postMessage({
+        type:'report-demo-guide-location',
+        x:(rect.left + rect.width / 2) / window.innerWidth,
+        y:(rect.top + rect.height / 2) / window.innerHeight
+      }, location.protocol === 'file:' ? '*' : location.origin);
+    }
+    return;
+  }
+  if (event.data?.type === 'report-demo-click-guide' && v1InReportDemo) {
+    const chip = v1Canvas.querySelector('.v1-feature-guide-spotlight');
+    if (chip) {
+      chip.click();
+      window.parent.postMessage({type:'report-demo-guide-clicked'}, location.protocol === 'file:' ? '*' : location.origin);
+    }
+    return;
+  }
+  if (event.data?.type === 'cozie-sheet-toolbar') {
+    v1Canvas.toggleAttribute('data-rabbit-toolbar', event.data.compact === true);
+    return;
+  }
   if (event.data?.type === 'cozie-pump-session') {
     v1Canvas.toggleAttribute('data-rabbit-toolbar', event.data.rabbitToolbar === true);
     const id = event.data.id;
-    if (id === v1PumpSessionId) return;
+    const wasGuideEntry = v1GettingStartedEntry;
+    const wasDeviceGuideEntry = v1DeviceGuideEntry;
+    v1GettingStartedEntry = event.data.guideEntry === 'pump';
+    v1DeviceGuideEntry = event.data.guideEntry === 'device';
+    if (id === v1PumpSessionId) {
+      if (v1GettingStartedEntry) v1Go('intro');
+      else if (wasGuideEntry || v1DeviceGuideEntry || wasDeviceGuideEntry) v1Render();
+      return;
+    }
     if (id !== null && (typeof id !== 'string' || !id)) return;
     v1ClearResponse();
     v1PumpSessionId = id;
     try { v1State.conversation = id ? JSON.parse(localStorage.getItem('cozie-pump-chat:' + id) || '[]') : (JSON.parse(localStorage.getItem('cozie-v1-design') || '{}').conversation || []); }
     catch { v1State.conversation = []; }
     v1State.chatDraft = ''; v1State.diaryReply = null;
-    v1Go('chat');
+    v1Go(v1GettingStartedEntry ? 'intro' : 'chat');
     return;
   }
   if (event.data?.type === 'cozie-pump-alert') return v1OpenPumpAlert(event.data.alert);
@@ -2590,6 +2805,16 @@ function v1CheckupPicker() {
   },false,fromGuide ? 'application/pdf,.pdf' : 'image/*,.pdf');
 }
 function v1Guide() {
+  if (v1GettingStartedEntry) {
+    const greeting = [...v1Canvas.querySelectorAll('[data-name="Content"] p')]
+      .find(paragraph => paragraph.textContent.endsWith('right here.'));
+    if (greeting) {
+      const tip = greeting.cloneNode(false);
+      tip.removeAttribute('data-node-id');
+      tip.textContent = 'Tap Feature guide in the skills below to open the Getting Started Guide.';
+      greeting.after(tip);
+    }
+  }
   const actions = [
     [2594,2598,2599,'Apple Health · Sleep, resting heart rate, weight',() => v1OpenHealth('intro')],
     [2601,2605,2606,'Pediatrician’s PDF · Growth and vaccines',() => v1OpenReport('intro')],

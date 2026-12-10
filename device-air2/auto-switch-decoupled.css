@@ -51,29 +51,6 @@
   color: #240f1b;
 }
 
-#demo .auto-mode-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 12px 1px rgba(13, 111, 232, .18),
-              inset 0 0 4px rgba(224, 239, 255, .85),
-              inset 0 0 22px 3px rgba(13, 111, 232, .24),
-              0 0 15px rgba(13, 111, 232, .16);
-  opacity: 0;
-}
-#demo .auto-mode-card.auto-mode-glow::before {
-  animation: auto-mode-blue 3200ms ease var(--mode-delay) both;
-}
-@keyframes auto-mode-blue {
-  0%, 100% { opacity: 0; }
-  18%, 37% { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #demo .auto-mode-card.auto-mode-glow::before { animation: none; opacity: .7; }
-}
-
 #demo .auto-mode-head {
   display: flex;
   align-items: center;

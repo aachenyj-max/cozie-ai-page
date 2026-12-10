@@ -52,53 +52,55 @@
   }
 
   var triggers = [
-    ['angle-error','Wearing angle incorrect',true,'air-leak'],
-    ['full-left','Left bowl full',false,'volume'],
-    ['full-right','Right bowl full',false,'volume'],
-    ['fit-ok','Wearing OK',true,'air-leak'],
-    ['minor-leak','Minor leak',false,'air-leak'],
-    ['letdown-start','Let-down starts',true,'letdown'],
-    ['letdown-end','Let-down ends',true,'letdown'],
-    ['low-battery','Low battery',false,'battery'],
-    ['critical-battery','Critical low battery',true,'battery']
+    ['fit-ok','Wearing OK',true,'fit'],
+    ['minor-leak','Minor leak',false,'fit'],
+    ['start-low-battery','低电量提示',false,'start'],
+    ['start-over-30-minutes','吸乳超过 30 分钟',false,'start']
   ];
   function st(){ return (typeof state !== 'undefined') ? state : (window.state || null); }
   function clearFit(){ for(var i=0;i<fitTimers.length;i++) clearTimeout(fitTimers[i]); fitTimers=[]; }
   function patchNotice(){
-    var n=st()?.controlNotice;
-    var screen=document.querySelector('#demo .v4-control');
-    if(!screen)return;
-    var box=screen.querySelector('.c36-notice');
-    var p=screen.querySelector('.c36-critical-battery p')||box?.querySelector('p');
-    if(n&&p&&p.textContent!==(n.text||''))p.textContent=n.text||'';
-    screen.classList.toggle('has-c36-notice',!!n);
-    screen.classList.toggle('air2-warm-notice',!!n?.backdrop);
-    if(box){
-      box.classList.remove('air2-warm-copy');
-      if(n&&box.dataset.notice!==String(n.id))box.dataset.notice=String(n.id);
-    }
+    var notice = pumpControlNotice();
+    var screen = document.querySelector('#demo .v4-control');
+    if (!screen) return;
+    screen.classList.toggle('air2-warm-notice', !!notice && notice.kind !== 'start-warning' && (notice.kind !== 'guide-skip' || !!notice.backdrop));
   }
-  function paint(){ if(typeof window.v4View==='function') window.v4View(); else if(typeof window.view==='function') window.view(); patchNotice(); sync(); }
-  function notify(s, kind, text, persistent, backdrop) {
-    var warm = !!backdrop || ['auto', 'ending', 'suggestion', 'critical-battery'].includes(kind) || text.length > 44;
+  function paint(){ if(typeof window.v4View==='function') window.v4View(); else if(typeof window.view==='function') window.view(); patchNotice(); }
+  function showTimedControlNotice(s, kind, text, variant) {
     var now = Date.now();
-    var notice = {kind:kind, text:text, id:now, startedAt:now, duration:5000, persistent:!!persistent, backdrop:warm};
-    advanceDemoClock();
+    var notice = {kind, text, variant, id:now, startedAt:now};
     s.controlNotice = notice;
-    if (persistent) return;
     setTimeout(function () {
       if (s.controlNotice !== notice) return;
-      advanceDemoClock();
       s.controlNotice = null;
       paint();
-    }, notice.duration);
+    }, 5000);
   }
   function detectsLetdown(s) {
     return !!(s.auto && !s.selectedProgram && window.Air2PumpModels.supportsAutoSwitch());
   }
   function isActive(s){ return !!(s && s.running && !s.modal); }
-  function ignored(s,id){ s.lastIgnoredTrigger=id+' requires active pumping'; sync(); return false; }
-  function beginSession(s){ window.PumpControlAlerts?.reset(); s.page='control'; s.modal=null; s.running=true; s.paused=false; s.timer=0; s.milkL=0; s.milkR=0; if(s.auto||s.selectedProgram) s.mode='stimulation'; s.letdownPhase='baseline'; s.deepExpressionStartedAt=null; s.endingPending=false; s.stoppedSides={l:false,r:false};  s.flowRate=BASE_FLOW; s.flowKind='low'; s.air2LastPhysicsAt=Date.now(); s.air2SessionEnded=false; s.controlNotice=null; window.Air2Report?.start(s); if(window.air2DemoRun) window.air2DemoRun={prompted:false,autoMoved:false,finishing:false,lastMilkTick:0}; }
+  function beginSession(s) {
+    s.page = 'control';
+    s.modal = null;
+    s.running = true;
+    s.paused = false;
+    s.timer = 0;
+    s.milkL = 0;
+    s.milkR = 0;
+    if (s.auto || s.selectedProgram) s.mode = 'stimulation';
+    s.letdownPhase = 'baseline';
+    s.deepExpressionStartedAt = null;
+    s.endingPending = false;
+    s.stoppedSides = {l:false,r:false};
+    s.flowRate = BASE_FLOW;
+    s.flowKind = 'low';
+    s.air2LastPhysicsAt = Date.now();
+    s.air2SessionEnded = false;
+    window.Air2Report?.start(s);
+    showTimedControlNotice(s, 'pumping-start', 'If you experience any issues while pumping, feel free to contact me anytime.');
+    if (window.air2DemoRun) window.air2DemoRun = {prompted:false,autoMoved:false,finishing:false,lastMilkTick:0};
+  }
   function nextPhase(s) {
     var plan=air2RhythmPlan(s);
     if (plan.index >= plan.sequence.length - 1) return;
@@ -107,38 +109,26 @@
     s.mode=plan.sequence[s.rhythmIndex];
   }
   function resetBasePlan(s){ s.mode='stimulation'; s.selectedProgram=null; s.reportRhythmStages=null; s.rhythmIndex=0; s.rhythmSequence=['stimulation','expression','stimulation','expression']; s.letdownPhase='baseline'; s.letdownEventAt=null; s.letdownStableSince=null; s.noMilkSince=null; s.letdownSuggestionShown=false; s.manualEndSuggestionShown=false; s.flowRate=BASE_FLOW; s.flowKind='low'; }
-  function captureSession(s){ var total,id,existing,record; if(s.microLeakDuringSession) s.air2SessionSummaryKind='minor-leak'; else if(!s.air2SessionSummaryKind) s.air2SessionSummaryKind='stable'; s.hasLogged=true; s.lastSessionL=Number(s.milkL)||0; s.lastSessionR=Number(s.milkR)||0; total=Math.round((s.lastSessionL+s.lastSessionR)*100)/100; s.lastSessionTotal=total; if(!Array.isArray(s.air2SessionHistory)) s.air2SessionHistory=[]; id=s.air2ActiveSessionId||('session-'+Date.now()); record={id:id,left:s.lastSessionL,right:s.lastSessionR,total:total}; existing=s.air2SessionHistory.find?s.air2SessionHistory.find(function(item){return item.id===id;}):null; if(existing){ existing.left=record.left; existing.right=record.right; existing.total=record.total; } else { record.recordedAt=Date.now(); s.air2SessionHistory.push(record); } s.air2ActiveSessionId=id; }
+  function captureSession(s){ var total,id,existing,record; if(s.microLeakDuringSession) s.air2SessionSummaryKind='minor-leak'; else if(!s.air2SessionSummaryKind) s.air2SessionSummaryKind='stable'; s.hasLogged=true; s.lastSessionL=Number(s.milkL)||0; s.lastSessionR=Number(s.milkR)||0; total=Math.round((s.lastSessionL+s.lastSessionR)*100)/100; s.lastSessionTotal=total; if(!Array.isArray(s.air2SessionHistory)) s.air2SessionHistory=[]; id=s.air2ActiveSessionId||('session-'+Date.now()); record={id:id,left:s.lastSessionL,right:s.lastSessionR,total:total,model:window.Air2PumpModels.current().name}; existing=s.air2SessionHistory.find?s.air2SessionHistory.find(function(item){return item.id===id;}):null; if(existing){ existing.left=record.left; existing.right=record.right; existing.total=record.total; } else { record.recordedAt=Date.now(); s.air2SessionHistory.push(record); } s.air2ActiveSessionId=id; }
   function prepareSummaryLog(s){ s.air2AutoSubmitPending=true; s.air2AutoSubmitCancelled=false; s.microLeakDuringSession=false; }
   function settle(s){ captureSession(s); prepareSummaryLog(s); resetBasePlan(s); s.running=false; s.paused=false; s.modal='log'; s.air2SessionEnded=true; }
-  function finishWithNotice(s,text) {
+  function finishWhenFull(s) {
     if(s.endingPending)return;
     s.endingPending=true;s.paused=true;
-    notify(s,'complete',text,false);
     var id=s.air2ActiveSessionId;
     setTimeout(function(){
       if(s.air2ActiveSessionId!==id||!s.endingPending)return;
       s.endingPending=false;s.controlNotice=null;settle(s);paint();
     },5000);
   }
-  function stopFullBowl(s, side, triggered=false) {
-    var stopped=s.stoppedSides||(s.stoppedSides={l:false,r:false});
-    if(stopped[side])return false;
-    s[side==='l'?'milkL':'milkR']=CAP;
-    stopped[side]=true;
-    (s.bowlStoppedAt||(s.bowlStoppedAt={}))[side]=performance.now();
-    if(s.demoBowlFlow)s.demoBowlFlow[side]=0;
-    if(stopped.l&&stopped.r) {
-      finishWithNotice(s,'Both bowls are full. Pumping has finished.');
-    } else {
-      var label=side==='l'?'Left':'Right';
-      var other=side==='l'?'r':'l';
-      var continues=!window.M5Control?.active() || window.M5Control.sideActive(other);
-      var text=triggered && continues
-        ? label+' bowl is full. This side has stopped; the other side continues.'
-        : label+' bowl full. This side has stopped.';
-      notify(s,'complete',text,false);
-    }
-    return true;
+  function stopFullBowl(s, side) {
+    var stopped = s.stoppedSides || (s.stoppedSides = {l:false,r:false});
+    if (stopped[side]) return;
+    s[side === 'l' ? 'milkL' : 'milkR'] = CAP;
+    stopped[side] = true;
+    (s.bowlStoppedAt || (s.bowlStoppedAt = {}))[side] = performance.now();
+    if (s.demoBowlFlow) s.demoBowlFlow[side] = 0;
+    if (stopped.l && stopped.r) finishWhenFull(s);
   }
   function flowNow(s) {
     if(!s || !detectsLetdown(s))return BASE_FLOW;
@@ -156,12 +146,10 @@
   }, true);
   function startLetdown(s) {
     if((s.demoLetdownRound||0)>=NATURAL_LETDOWNS.length || s.letdownPhase==='active')return false;
-    if(s.letdownPhase==='ended' && s.controlNotice?.kind==='ending')return false;
     s.demoLetdownRound=(s.demoLetdownRound||0)+1;
     s.letdownPhase='active';
     s.mode='expression';
     if (s.demoLetdownRound === 1) s.deepExpressionStartedAt = s.timer;
-    notify(s,'auto','Let-down detected. Switched to Expression mode.',false);
     window.Air2Report?.letdown(s);
     return true;
   }
@@ -170,7 +158,6 @@
     s.letdownPhase='ended';
     s.deepExpressionStartedAt=null;
     s.mode='stimulation';
-    notify(s,'ending','Let-down has ended. Switched back to Stimulation mode.',false);
     window.Air2Report?.endLetdown(s,'detected');
     return true;
   }
@@ -218,32 +205,25 @@
     window.air2PaintRun=physics;
   }
   function fitOk(){ var s=st(); if(!s) return false; if(s.modal==='fit'){ clearFit(); s.fitAdjust=false; s.fitStage=3; paint(); fitTimers.push(setTimeout(function(){s.fitStage=4;paint();},650)); fitTimers.push(setTimeout(function(){s.fitStage=5;paint();},1300)); fitTimers.push(setTimeout(function(){s.fitStage=6;paint();},1900)); fitTimers.push(setTimeout(function(){beginSession(s);paint();},2500)); return true; } if(s.paused&&(s.severeLeak||s.leakAdjusting)){ s.severeLeak=false; s.leakAdjusting=false; s.leakSide=null; s.paused=false; s.air2LastPhysicsAt=Date.now(); s.controlNotice=null; paint(); setTimeout(function(){ var c=st(); if(!c) return; c.controlNotice={kind:'leak',phase:'recovered',text:'Suction pressure normal',id:Date.now()}; paint(); },160); setTimeout(function(){ var c=st(); if(c&&c.controlNotice&&c.controlNotice.kind==='leak'&&c.controlNotice.phase==='recovered'){ c.controlNotice={kind:'leak',phase:'closing-recovered',text:'Suction pressure normal',id:c.controlNotice.id}; paint(); } },2960); setTimeout(function(){ var c=st(); if(c&&c.controlNotice&&c.controlNotice.kind==='leak'){ c.controlNotice=null; paint(); } },3320); return true; } return false; }
-  function criticalBattery() {
-    var s=st(); if(!s)return false;
-    window.Air2PumpModels.setBattery(3, 2);
-    if(!s.running){notify(s,'critical-battery','Battery too low to start. Please charge.',false);paint();return true;}
-    s.air2ShutdownAfterSave=true;s.air2CriticalBatteryActive=true;s.paused=true;
-    notify(s,'critical-battery','Battery is too low. Pumping has stopped. Your session will be recorded in 5 seconds.',false);
-    var id=s.air2ActiveSessionId;
-    setTimeout(function(){
-      if(s.air2ActiveSessionId!==id||!s.air2CriticalBatteryActive)return;
-      s.air2CriticalBatteryActive=false;s.controlNotice=null;settle(s);paint();
-    },5000);
-    paint();return true;
+  function trigger(id) {
+    var s = st();
+    if (!s) return false;
+    if (id === 'fit-ok') return fitOk();
+    if (id === 'start-low-battery' || id === 'start-over-30-minutes') {
+      if (s.modal || s.air2Offline) return false;
+      s.page = 'control';
+      const overThirtyMinutes = id === 'start-over-30-minutes';
+      const copy = overThirtyMinutes
+        ? 'Pumping should not exceed 30 minutes. Please take a break.'
+        : 'Low battery. Please charge immediately.';
+      showTimedControlNotice(s, 'start-warning', copy, id);
+      paint();
+      return true;
+    }
+    if (id !== 'minor-leak' || !isActive(s) || s.endingPending) return false;
+    s.microLeakDuringSession = true;
+    return true;
   }
-
-  function trigger(id){ var s=st(); if(!s) return false; s.lastIgnoredTrigger=''; if((id==='letdown-start'||id==='letdown-end')&&!detectsLetdown(s))return false; if(id==='fit-ok') return fitOk(); if(id==='low-battery'&&!isActive(s)){window.Air2PumpModels.setBattery(12, 10);notify(s,'low-battery','Low battery. Please charge.',false);paint();return true;} if(id==='critical-battery')return criticalBattery(); if(!isActive(s)||s.endingPending) return ignored(s,id); if((id==='letdown-start'||id==='letdown-end'||id==='full-left'||id==='full-right')&&s.paused) return ignored(s,id); if(id==='letdown-start'){ if(!startLetdown(s))return false; paint(); return true; } if(id==='letdown-end'){
-      if(!finishLetdown(s))return false;
-      paint();return true;
-    } if(id==='angle-error'||id==='air-leak'){
-      if(window.Air2PumpModels.current().name==='V3 Pro'){
-        if(!window.PumpControlAlerts?.triggerLeak()) return false;
-        paint(); return true;
-      }
-      s.paused=true; s.severeLeak=true; s.leakSide='r'; s.leakAdjusting=true; s.flowRate=0; s.flowKind='paused'; s.controlNotice={kind:'leak',phase:'warning',text:'Check wearing angle',id:Date.now()}; window.PumpControlAlerts?.triggerLeak(true); paint(); return true; } if(id==='full-left'||id==='full-right'){
-      if(!stopFullBowl(s,id==='full-left'?'l':'r',true))return false;
-      paint();return true;
-    } if(id==='low-battery'){ window.Air2PumpModels.setBattery(12, 10); notify(s,'low-battery','Low battery. Charge after this session.',false); paint(); return true; } if(id==='critical-battery') return criticalBattery(); if(id==='minor-leak'){ s.microLeakDuringSession=true; return true; } return false; }
   document.addEventListener('click',function(e){
     var s=st(), target=e.target.closest&&e.target.closest('#demo [data-v4="pause"],#demo [data-v4="start"],#demo [data-ri="slider"],#demo [data-v4="finish"]');
     if(!s||!target)return;
@@ -252,7 +232,7 @@
     }
     if(target.matches('[data-v4="start"]')&&Math.min(...Object.values(window.Air2PumpModels.current().battery))<=3){
       e.preventDefault();e.stopImmediatePropagation();
-      s.page='control';notify(s,'low-battery','Battery too low to start. Please charge.',false);paint();
+      s.page='control';showTimedControlNotice(s, 'start-blocked', 'Battery too low to start. Please charge.');paint();
     }
     else if(target.matches('[data-v4="start"]')){
       s.letdownPhase='baseline';
@@ -284,30 +264,17 @@
     window.v4View=v4View=function(){
       old.apply(this,arguments);
       patchNotice();
-      sync();
       var root=document.getElementById('demo');
       if(st()?.air2Offline && root)root.insertAdjacentHTML('beforeend','<div class="air2-offline-screen" role="status"><button class="air2-offline-exit" type="button" data-air2-offline-exit>×</button><div><b>Device Offline</b><span><i></i>Reconnecting</span></div></div>');
     };
     window.__air2TriggerViewWrapped=true;
   }
-  function sync() {
-    var hint = document.querySelector('[data-demo-trigger-state]');
-    var s = st();
-    if (!hint || !s) return;
-    var auto = window.Air2PumpModels.supportsAutoSwitch() && !s.selectedProgram &&
-      (s.running ? detectsLetdown(s) : air2AutoSwitchEnabled());
-    hint.hidden = !auto;
-    document.querySelector('[data-trigger-group="letdown"]').hidden = !auto;
-    var message = !isActive(s) ? 'Start pumping to simulate a let-down.'
-      : s.paused ? 'Resume pumping to simulate a let-down.'
-      : 'Auto Switch will switch to Expression.';
-    if (hint.textContent !== message) hint.textContent = message;
-  }
+  var triggerHost = null;
   function mount(){
-    if(document.querySelector('.demo-trigger-root')) return;
+    if(triggerHost && triggerHost.isConnected) return;
     var host=document.createElement('aside'), html, i;
     function group(title,key){
-      var out='<section class="demo-trigger-group" data-trigger-group="'+key+'"><h3>'+title+'</h3><div class="demo-trigger-grid">';
+      var out='<section class="demo-trigger-group"><h3>'+title+'</h3><div class="demo-trigger-grid">';
       for(i=0;i<triggers.length;i++){
         if(triggers[i][3]!==key) continue;
         out+='<button class="demo-trigger-action '+(triggers[i][2]?'is-primary':'')+'" type="button" data-demo-trigger="'+triggers[i][0]+'"><b>'+triggers[i][1]+'</b></button>';
@@ -316,30 +283,31 @@
     }
     host.className='demo-trigger-root';
     html='<button class="demo-trigger-toggle" type="button" aria-expanded="false"><span>Triggers</span></button><section class="demo-trigger-panel" role="dialog"><header class="demo-trigger-head"><div><h2 class="demo-trigger-title">Event Triggers</h2></div><button class="demo-trigger-close" type="button">×</button></header><div class="demo-trigger-content">';
-    html+='<p class="demo-trigger-hint" data-demo-trigger-state role="status"></p>';
-    html+=group('Let-down','letdown');
-    html+=group('Air leak','air-leak');
-    html+=group('Bowl capacity','volume');
-    html+=group('Battery','battery');
+    html+='<section class="demo-trigger-group"><h3>Guide</h3><div class="demo-trigger-grid"><button class="demo-trigger-action" type="button" data-demo-guide><b>Pump control guide</b></button><button class="demo-trigger-action" type="button" data-demo-device-assistant><b>设备助手</b></button></div></section>';
+    html+='<section class="demo-trigger-group"><h3>Cozie AI</h3><div class="demo-trigger-grid"><button class="demo-trigger-action" type="button" data-demo-chat-motion><b>Packing checklist animation</b></button></div></section>';
+    html+=group('开始吸乳','start');
+    html+=group('Fit','fit');
     html+='</div></section>';
     host.innerHTML=html;
-    document.body.appendChild(host);
+    triggerHost=host;
+    globalThis['document'].body.appendChild(host);
     var t=host.querySelector('.demo-trigger-toggle'), x=host.querySelector('.demo-trigger-close');
-    function open(v){host.classList.toggle('is-open',v);t.setAttribute('aria-expanded',v?'true':'false');sync();}
-    var drag=null, dragged=false;
-    function place(x,y){ var w=host.offsetWidth||92, h=host.offsetHeight||48; x=Math.max(8,Math.min(window.innerWidth-w-8,x)); y=Math.max(8,Math.min(window.innerHeight-h-8,y)); host.style.left=x+'px'; host.style.top=y+'px'; host.style.right='auto'; host.style.bottom='auto'; }
-    function dragStart(e){ if(e.button!=null&&e.button!==0) return; var r=host.getBoundingClientRect(); drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top}; dragged=false; t.setPointerCapture&&t.setPointerCapture(e.pointerId); }
-    function dragMove(e){ if(!drag||e.pointerId!==drag.id) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) dragged=true; if(dragged){ e.preventDefault(); place(drag.left+dx,drag.top+dy); } }
-    function dragEnd(e){ if(drag&&e.pointerId===drag.id){ drag=null; setTimeout(function(){dragged=false;},0); } }
-    t.addEventListener('pointerdown',dragStart);
-    t.addEventListener('pointermove',dragMove);
-    t.addEventListener('pointerup',dragEnd);
-    t.addEventListener('pointercancel',dragEnd);
-    t.addEventListener('click',function(e){e.preventDefault(); if(dragged) return; open(!host.classList.contains('is-open'));});
+    function open(v){host.classList.toggle('is-open',v);t.setAttribute('aria-expanded',v?'true':'false');}
+    t.addEventListener('click',function(e){e.preventDefault();open(!host.classList.contains('is-open'));});
     x.addEventListener('click',function(e){e.preventDefault();open(false);});
+    host.addEventListener('click', function(event) {
+      if (!event.target.closest('[data-demo-chat-motion]')) return;
+      open(false);
+      window.dispatchEvent(new Event('cozie-chat-motion-demo'));
+    });
+    host.addEventListener('click',function(e){if(e.target.closest('[data-demo-guide]')){e.preventDefault();open(false);window.PumpBeginnerGuide.start();}});
+    host.addEventListener('click', function(event) {
+      if (!event.target.closest('[data-demo-device-assistant]')) return;
+      open(false);
+      window.dispatchEvent(new Event('device-assistant-demo'));
+    });
     host.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-demo-trigger]'); if(!b) return; e.preventDefault(); if(trigger(b.getAttribute('data-demo-trigger'))) open(false);});
-    sync();
   }
-  function boot(){ install(); wrapLogged(); wrapView(); mount(); window.Air2DemoTriggers={version:60,trigger:trigger,isDeepExpression:isDeepExpression,list:function(){return triggers;},sync:sync}; }
+  function boot(){ install(); wrapLogged(); wrapView(); mount(); window.Air2DemoTriggers={version:60,trigger:trigger,isDeepExpression:isDeepExpression,list:function(){return triggers;}}; }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot(); setTimeout(boot,700); setTimeout(boot,1800);
 }());

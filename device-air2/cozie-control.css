@@ -49,7 +49,7 @@
 
 #demo .v4-control > .pump-control-header {
   display:grid;
-  grid-template-columns:1fr auto 1fr;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   grid-template-rows:44px;
   align-items:center;
   height:44px;
@@ -63,106 +63,31 @@
   display:flex;
   align-items:center;
   justify-self:end;
+  gap:8px;
   height:44px;
-  border-radius:24px;
-  background:#ffffffb3;
-  box-shadow:inset 0 0 0 1px #ffffffc9,0 4px 16px #240f1b0b;
+  padding-inline:6px;
+  border-radius:296px;
+  background:#ffffff80;
 }
 #demo .pump-control-header-actions > button {
   display:grid;
   place-items:center;
-  width:44px;
-  height:44px;
+  flex:0 0 36px;
+  width:36px;
+  height:36px;
   padding:0;
   border:0;
   border-radius:50%;
   background:transparent;
 }
 #demo .pump-control-header-actions .cozie-control-entry > img {
-  width:36px;
-  height:36px;
-  object-fit:contain;
+  width:38px;
+  height:38px;
+  max-width:none;
+  object-fit:cover;
   transform:none;
 }
-#demo .pump-control-header-actions .r2-settings { width:20px; height:20px; }
-/* Figma 791:20016 and 798:20999: contextual notification in the control header. */
-#demo .v4-control > .pump-control-header-alert {
-  grid-template-columns:44px minmax(0,1fr) 62px;
-  align-items:start;
-  column-gap:10px;
-}
-#demo .pump-control-alert {
-  position:relative;
-  min-width:0;
-  border:1px solid #fff;
-  border-radius:24px;
-  background:linear-gradient(150deg,#fffdfcde,#fffbf37d);
-  box-shadow:0 6px 20px #53352b10;
-  backdrop-filter:blur(12px);
-}
-#demo .pump-alert-open {
-  display:block;
-  width:100%;
-  padding:12px 12px 10px;
-  border:0;
-  border-radius:inherit;
-  background:transparent;
-  text-align:left;
-  cursor:pointer;
-}
-#demo .pump-alert-open:hover { background:#fff7; }
-#demo .pump-alert-open:active { background:#f1dce74d; }
-#demo .pump-control-alert button:focus-visible {
-  outline:2px solid #97002d;
-  outline-offset:2px;
-}
-#demo .pump-alert-title {
-  display:flex;
-  align-items:center;
-  gap:7px;
-  min-height:18px;
-  margin-right:22px;
-  color:#240f1b;
-  font:500 12px/16px var(--font);
-}
-#demo .pump-alert-title b { font-weight:600; }
-#demo .pump-alert-title i {
-  width:5px;
-  height:5px;
-  flex:none;
-  border:solid currentColor;
-  border-width:0 1px 1px 0;
-  rotate:-45deg;
-}
-#demo .pump-alert-mark {
-  display:grid;
-  place-items:center;
-  width:14px;
-  height:14px;
-  flex:none;
-  border-radius:50%;
-  background:#d36b34;
-  color:#fff;
-  font:700 10px/1 var(--font);
-}
-#demo #pump-alert-description {
-  display:block;
-  margin:5px 0 0;
-  color:#6c5d63;
-  font:400 12px/16px var(--font);
-}
-#demo .pump-control-alert > [data-pump-alert-close] {
-  position:absolute;
-  top:3px;
-  right:3px;
-  width:34px;
-  height:34px;
-  padding:8px;
-  border:0;
-  border-radius:50%;
-  background:transparent;
-}
-#demo .pump-control-alert > [data-pump-alert-close] img { width:18px; height:18px; opacity:.63; }
+#demo .pump-control-header-actions .pump-header-settings-icon { width:24px; height:24px; }
 #demo .pump-control-header .pump-control-active-rabbit {
   position:relative;
   justify-self:end;
@@ -182,26 +107,28 @@
   filter:saturate(1.24) brightness(1.03);
   transform:none;
 }
-#demo .pump-running-rabbit::before {
-  content:"";
-  position:absolute;
-  inset:-1.5px;
-  padding:1.5px;
-  border-radius:50%;
-  background:conic-gradient(from -60deg,transparent 0 70%,#f9b3c800 77%,#fff9fc 88%,#ffd3e4 94%,transparent);
-  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  mask-composite:exclude;
-  pointer-events:none;
-  animation:pump-rabbit-sweep 3.8s linear infinite;
-  animation-delay:var(--rabbit-sweep-offset, 0ms);
+#demo .pump-control-header-running .pump-control-header-actions .cozie-control-entry > img {
+  filter:drop-shadow(0 0 4px #ed91ad60);
 }
-@keyframes pump-rabbit-sweep {
-  from { transform:rotate(0deg); }
-  to { transform:rotate(360deg); }
+#demo .pump-control-header-running .pump-control-header-actions .cozie-control-entry {
+  position:relative;
 }
-#demo .pump-alert-entering .pump-control-alert {
-  animation:pump-notice-enter .3s ease-out both;
-  animation-delay:calc(-1 * var(--pump-alert-age));
+@media (prefers-reduced-motion:no-preference) {
+  #demo .pump-control-header-running .pump-control-header-actions .cozie-control-entry::after {
+    content:"";
+    position:absolute;
+    inset:-1px;
+    border-radius:50%;
+    padding:1.5px;
+    background:conic-gradient(transparent 0 72%,#f1a1bb22 79%,#fae1eb 88%,#ef9ab2a8 94%,transparent);
+    mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    mask-composite:exclude;
+    animation:cozie-rabbit-sweep 6s linear infinite;
+    pointer-events:none;
+  }
+}
+@keyframes cozie-rabbit-sweep {
+  to { rotate:1turn; }
 }
 #demo .pump-alert-entering .pump-alert-rabbit {
   animation:pump-rabbit-enter .55s cubic-bezier(.22,.73,.35,1) both;
@@ -222,10 +149,6 @@
   animation:pump-rabbit-ring 2.6s ease-out 2 both;
   animation-delay:calc(550ms - var(--pump-alert-age));
 }
-@keyframes pump-notice-enter {
-  from { opacity:0; transform:translateY(-7px); }
-  to { opacity:1; transform:translateY(0); }
-}
 @keyframes pump-rabbit-enter {
   0% { scale:.73; box-shadow:0 0 0 0 #eaa5c000; }
   65% { scale:1.07; box-shadow:0 0 0 7px #eaa5c02b,0 0 22px #e7a2b783; }
@@ -242,8 +165,173 @@
   36% { transform:scale(1.19); }
 }
 @media (prefers-reduced-motion:reduce) {
-  #demo .pump-alert-entering :is(.pump-control-alert,.pump-alert-rabbit),
+  #demo .pump-alert-entering .pump-alert-rabbit,
   #demo .pump-alert-rabbit > img,
   #demo .pump-alert-rabbit::after { animation:none; }
-  #demo .pump-running-rabbit::before { display:none; animation:none; }
+}
+
+#demo .pump-control-header .pump-control-active-rabbit { align-self:center; }
+
+/* Startup notices sit between the header and the live readouts. */
+#demo .v4-control:has(.pump-control-header-start-notice) > .c36-notice {
+  animation:none !important;
+  opacity:1;
+}
+/* Keep the reminder readable until its five-second timer expires. */
+#demo .v4-control .c36-guide-skip { animation-name:none !important; opacity:1; }
+#demo .air2-warm-notice .c36-guide-skip p { color:#59352a!important; opacity:.8; font:400 12px/18px var(--font)!important; letter-spacing:.24px; }
+#demo .v4-control.has-c36-notice.air2-warm-notice:has(.c36-device-guide-skip)::before {
+  inset:-26px auto auto 50% !important;
+  width:544px !important;
+  height:288.908px !important;
+  translate:-50% 0;
+  scale:1 -1;
+  background:transparent url('./assets/device-assistant/reminder-glow.svg') no-repeat center !important;
+  mask:linear-gradient(to top,#000 0 50%,transparent 92%);
+  z-index:1 !important;
+}
+#demo .v4-control.air2-warm-notice .c36-device-guide-skip {
+  top:116px !important;
+  inset-inline:16px !important;
+  height:42px !important;
+  min-height:0 !important;
+  align-content:start;
+  pointer-events:auto;
+}
+#demo .c36-device-guide-skip button {
+  display:grid;
+  place-items:center;
+  width:100%;
+  min-height:42px;
+  border:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+#demo .v4-control.has-c36-notice.air2-warm-notice .c36-device-guide-skip button p {
+  max-width:none !important;
+  color:#59352a !important;
+  font:400 12px/18px var(--font) !important;
+  letter-spacing:.18px;
+  pointer-events:none;
+}
+#demo .v3-pro-control:has(.c36-device-guide-skip) .v3-pro-console { top:151px; width:140px; height:140px; }
+@media (max-width:350px) {
+  #demo .v4-control.has-c36-notice.air2-warm-notice .c36-device-guide-skip button p { letter-spacing:0; }
+}
+#demo .pump-control-header [data-cozie-guide-notice="device"].pump-control-active-rabbit {
+  border-color:transparent;
+  background:url('./assets/device-assistant/reminder-ring.svg') no-repeat center, #fff9fa;
+  box-shadow:none;
+}
+#demo .pump-control-header [data-cozie-guide-notice="device"] > img { width:40px; height:40px; filter:none; }
+
+@media (prefers-reduced-motion:no-preference) {
+  #demo .pump-guide-exiting .cozie-control-entry {
+    animation:pump-guide-rabbit-return .38s cubic-bezier(.22,.73,.35,1) both;
+    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  }
+  #demo .pump-guide-exiting .pump-header-settings-icon {
+    animation:pump-guide-settings-return .38s ease-out both;
+    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  }
+  #demo .pump-guide-exiting .pump-control-header-actions {
+    animation:pump-guide-glass-return .38s ease-out both;
+    animation-delay:calc(-1 * var(--pump-guide-exit-age));
+  }
+}
+@keyframes pump-guide-rabbit-return {
+  from { transform:translateX(44px) scale(1.26); background:#fff1f6; box-shadow:0 0 0 1.5px #ef9ab2; }
+  to { transform:none; }
+}
+@keyframes pump-guide-settings-return {
+  0%, 35% { opacity:0; transform:translateX(5px) scale(.82); }
+  100% { opacity:1; transform:none; }
+}
+@keyframes pump-guide-glass-return {
+  from { background:transparent; }
+  to { background:#ffffff80; }
+}
+
+#demo .v3-pro-control:has(.pump-control-header-start-notice) .v3-pro-console {
+  top:151px;
+  width:140px;
+  height:140px;
+}
+#demo .m5-control:has(.pump-control-header-start-notice) > .m5-hardware { top:174px; }
+#demo .m5-control:has(.pump-control-header-start-notice) > .m5-controls { top:354px; }
+
+#demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start {
+  top:110px !important;
+  min-height:54px !important;
+}
+#demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start p {
+  max-width:286px !important;
+  color:#59352a !important;
+  opacity:.8;
+  font:400 12px/18px "Cozie Reminder Aeonik", "Avenir Next", sans-serif !important;
+  letter-spacing:.24px;
+}
+
+#demo .v4-control > .pump-control-header-start-warning {
+  grid-template-columns:44px minmax(0,1fr) 62px;
+  column-gap:clamp(8px, 4vw, 16px);
+  align-items:start;
+}
+#demo .pump-control-header-start-warning .pump-control-active-rabbit {
+  align-self:start;
+  border:0;
+  background:url('./assets/device-assistant/reminder-ring.svg') center no-repeat, #fff6f8;
+  box-shadow:none;
+}
+#demo .pump-control-header-start-warning .pump-control-active-rabbit > img {
+  width:40px;
+  height:40px;
+  filter:none;
+}
+@font-face {
+  font-family:"Cozie Warning Aeonik";
+  src:url('./assets/AeonikSoftPro-Medium.otf') format('opentype');
+  font-weight:500;
+  font-display:swap;
+}
+
+#demo .pump-start-warning {
+  display:grid;
+  grid-template-columns:14px minmax(0,1fr) 18px;
+  align-items:center;
+  gap:10px;
+  width:min(232px,100%);
+  min-height:58px;
+  padding:13px;
+  border-radius:24px;
+  color:#240f1b;
+  background:#ffffff80;
+  backdrop-filter:blur(20px);
+  box-shadow:inset 0 0 0 1px #fffe,
+    inset 2px -4px 8px #241b130b,
+    inset -7px 6px 11px #fffc;
+}
+#demo .pump-start-warning p {
+  margin:-2px 0;
+  font:500 12px/18px "Cozie Warning Aeonik", "Avenir Next", sans-serif;
+  letter-spacing:.24px;
+  overflow-wrap:anywhere;
+  translate:0 -1px;
+  -webkit-font-smoothing:antialiased;
+}
+#demo .pump-start-warning button {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  margin-inline:-7px;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  cursor:pointer;
+}
+#demo .pump-start-warning[data-variant="start-over-30-minutes"] {
+  min-height:84px;
 }

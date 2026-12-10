@@ -189,11 +189,8 @@
   }
   function stages(r) {
     const visibleSides=reportSides(r);
-    const programButton=r.supportsPrograms ? `<button type="button" class="report-save-program" data-report="rhythm"
-      title="Hold for two seconds" aria-description="Hold the button for two seconds to save this session as a program."
-      style="--hold-time:${rhythmHoldMs}ms" ${r.saved||!r.segments.length?'disabled':''}><span>${r.saved?'Saved':'Save as Customize'}</span></button>` : '';
     return `<section class="report-section">
-      <div class="report-section-title report-stages-title"><div class="report-heading-label">${sparkle}<h2>Session stages</h2></div>${programButton}${info("session stages", "The stages show the modes, levels and duration used during this session.")}</div>
+      <div class="report-section-title report-stages-title"><div class="report-heading-label">${sparkle}<h2>Session stages</h2></div>${info("session stages", "The stages show the modes, levels and duration used during this session.")}</div>
       <div class="report-stages-track">${r.segments.map(s=>`<i class="${s.mode}" style="flex:${s.duration}"></i>`).join('')}</div>
       <div class="report-stage report-stage-head${r.model==='M5 Smart'?' report-stage-no-milk':''}"><span>Mode / method</span><span>Level</span><span>Duration</span>${r.model==='M5 Smart'?'':'<span>Milk · oz</span>'}</div>
       ${r.segments.map(s=>`<div class="report-stage${r.model==='M5 Smart'?' report-stage-no-milk':''}"><div><b><i class="${s.mode}"></i>${names[s.mode]}</b><small>${methods[s.method]} · ${clock(s.start)}</small></div>
@@ -313,7 +310,7 @@
       <div class="report-scroll">${r.valid?'':'<p class="report-muted">No milk was recorded and pumping lasted 5 minutes or less.</p>'}
         <section class="report-entry r47-log" aria-label="Log pumping amount"><h2>Log Pumping Amount</h2>
           ${window.air2LogAmounts(state.milkL || 0, state.milkR || 0, false, singleSide(r))}
-          <button type="button" class="report-entry-duration" data-report="edit" aria-label="Edit session duration"><span>Duration</span><b>${clock(r.duration)} ›</b></button>
+          <button type="button" class="report-entry-duration" data-report="edit" aria-label="Edit session duration"><span>Duration</span><b>${clock(r.duration)}</b></button>
         </section>
         ${chart ? `<section class="report-section"><div class="report-section-title report-pattern-title"><div class="report-heading-label"><img class="report-heading-icon" src="./assets/report-pattern-figma.svg" alt=""><h2>Pumping pattern</h2></div>${info("pumping pattern", "The chart shows milk flow during this session.")}</div>
           <div class="report-pattern-card">
@@ -402,7 +399,7 @@
       const id=state.air2ActiveSessionId || ('session-'+Date.now());
       let record=state.air2SessionHistory.find(item=>item.id===id);
       if (!record) { record={id,recordedAt:Date.now()}; state.air2SessionHistory.push(record); }
-      Object.assign(record,{left:milk.l,right:milk.r,total:state.lastSessionTotal,duration:report.duration,pumpedSides:report.pumpedSides});
+      Object.assign(record,{left:milk.l,right:milk.r,total:state.lastSessionTotal,duration:report.duration,pumpedSides:report.pumpedSides,model:report.model});
       state.air2ActiveSessionId=id;
     }
     const destination=state.logOriginPage || 'home';

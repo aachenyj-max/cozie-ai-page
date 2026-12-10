@@ -1,25 +1,13 @@
 (function () {
   var assetRoot = "./assets/figma-r49/";
   function getState() { return typeof state !== "undefined" ? state : {}; }
-  function phaseKind(mode) {
-    if (mode === "stimulation" || mode === "expression" || mode === "rest" || mode === "mixed") return mode;
-    return "rest";
-  }
-  function programTimeline(s) {
-    var {sequence, durations, index: activeIndex} = air2RhythmPlan(s);
-    var segments = sequence.map(function (mode, index) {
-      var weight = Math.max(.01, Number(durations[index]) || 1);
-      return "<i class=\"r49-program-segment is-" + phaseKind(mode) + (index === activeIndex ? " is-current" : "") + "\" style=\"--phase-weight:" + weight + "\" data-phase-index=\"" + index + "\"></i>";
-    }).join("");
-    return "<div class=\"r49-boost__program\" role=\"img\" aria-label=\"Program timeline, phase " + (activeIndex + 1) + " of " + sequence.length + "\">" + segments + "</div>";
-  }
   function card() {
     var s = getState();
     var autoControl = typeof v4Switch === "function" ? v4Switch() : "";
     var layout = s.selectedProgram ? "program" : "manual";
     var head = "<div class=\"r49-boost__header\"><span class=\"r49-boost__title\">" + (s.selectedProgram || "Milk Boost") + "</span><em class=\"r49-boost__timer\">" + air2ProgramClock(s) + "</em></div><button class=\"r49-boost__arrow\" data-v4=\"list\" aria-label=\"Open list\"><img src=\"./assets/figma-r106-arrow.svg\" alt=\"\"></button>";
     var switcher = "<div class=\"r49-boost__switch\"><span>Auto Switch</span>" + autoControl + "</div>";
-    var body = programTimeline(s);
+    var body = air2ProgramTimeline(s);
     return "<section class=\"r49-boost-card\" data-r49-boost-state=\"" + layout + "\">" + head + body + switcher + "</section>";
   }
   // v4AutoCard calls this hook at render time. Do not monkey-patch the base

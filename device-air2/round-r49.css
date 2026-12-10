@@ -31,14 +31,16 @@
   top:calc(61px - var(--program-stage-outset))!important;
   right:20px!important;
   left:20px!important;
+  --program-stage-outset:calc(var(--air2-stage-track-height) / 2);
+}
+#demo .r49-boost__program {
   display:flex!important;
   align-items:center!important;
   gap:2px;
   height:calc(var(--air2-stage-track-height) * 2)!important;
   background:transparent!important;
-  --program-stage-outset:calc(var(--air2-stage-track-height) / 2);
 }
-#demo .r49-boost-card .r49-boost__program .r49-program-segment {
+#demo .r49-boost__program .r49-program-segment {
   position:relative!important;
   top:auto!important;
   left:auto!important;
@@ -52,20 +54,20 @@
   border:0!important;
   background:#e6c9cb!important;
 }
-#demo .r49-boost-card .r49-program-segment:first-child {
+#demo .r49-boost__program .r49-program-segment:first-child {
   border-radius:var(--air2-stage-track-radius) 0 0 var(--air2-stage-track-radius);
 }
-#demo .r49-boost-card .r49-program-segment:last-child {
+#demo .r49-boost__program .r49-program-segment:last-child {
   border-radius:0 var(--air2-stage-track-radius) var(--air2-stage-track-radius) 0;
 }
-#demo .r49-boost-card .r49-program-segment:only-child {
+#demo .r49-boost__program .r49-program-segment:only-child {
   border-radius:var(--air2-stage-track-radius);
 }
-#demo .r49-boost-card .r49-boost__program .r49-program-segment.is-current {
+#demo .r49-boost__program .r49-program-segment.is-current {
   height:calc(var(--air2-stage-track-height) * 2)!important;
 }
 @media (prefers-reduced-motion:no-preference) {
-  #demo .r49-boost-card .r49-program-segment.is-current {
+  #demo .r49-boost__program .r49-program-segment.is-current {
     animation:air2-program-stage-grow .2s ease-out;
   }
 }
@@ -81,9 +83,9 @@
   --air2-stage-expression: #176bc1;
   --air2-stage-mixed: #d48a16;
 }
-#demo .r49-boost-card .r49-boost__program .r49-program-segment.is-stimulation{background:var(--air2-stage-stimulation)!important}
-#demo .r49-boost-card .r49-boost__program .r49-program-segment.is-expression{background:var(--air2-stage-expression)!important}
-#demo .r49-boost-card .r49-boost__program .r49-program-segment.is-mixed{background:var(--air2-stage-mixed)!important}
+#demo .r49-boost__program .r49-program-segment.is-stimulation{background:var(--air2-stage-stimulation)!important}
+#demo .r49-boost__program .r49-program-segment.is-expression{background:var(--air2-stage-expression)!important}
+#demo .r49-boost__program .r49-program-segment.is-mixed{background:var(--air2-stage-mixed)!important}
 #demo .r49-boost-card[data-r49-boost-state="manual"] .r49-boost__phase{display:none!important}
 #demo .r49-boost-card[data-r49-boost-state="manual"] .r49-boost__switch{color:#85001f!important}
 #demo .r49-boost-card[data-r49-boost-state="manual"] .r49-boost__switch .v4-switch{background:rgba(62,0,16,.20)!important}

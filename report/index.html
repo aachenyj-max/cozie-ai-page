@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>主动服务路径 · Cozie AI</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="wordmark" href="#top">Momcozy <span>主动服务路径</span></a>
+      <a class="prototype-link" href="../index.html#device" target="_blank" rel="noopener">打开交互原型 ↗</a>
+    </div>
+  </header>
+  <main id="top">
+    <section class="hero" aria-labelledby="report-title">
+      <div class="wrap">
+        <p class="hero-label">首次使用 · V3 / Air 2</p>
+        <h1 id="report-title">消除迷茫</h1>
+        <p>从打开 App 到完成首次吸乳，Cozie AI 在用户需要下一步时主动出现。</p>
+        <a class="primary" href="#connect">观看设备添加演示 <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+
+    <div class="journey wrap">
+      <nav class="timeline" aria-label="首次吸乳时间线">
+        <h2>首次使用</h2>
+        <ol>
+          <li><a href="#open-app" aria-current="location">首次打开 App</a></li>
+          <li><a href="#connect">完成设备添加</a></li>
+          <li><a href="#prepare">准备吸乳</a></li>
+          <li><a href="#pumping">开始吸乳</a></li>
+          <li><a href="#finish">完成首次吸乳</a></li>
+        </ol>
+      </nav>
+      <div class="stages">
+        <section class="stage" id="open-app" aria-labelledby="open-title">
+          <h2 id="open-title">首次打开 App</h2>
+          <p>Home 的 Reminders 提供三个起点：连接设备、记录数据，或与 Cozie AI 对话。</p>
+          <div class="stage-route"><div><p>Home → Reminders → Device → Add device → 选择设备类型</p></div></div>
+          <div class="demo demo-home-preview">
+            <div class="demo-visual">
+              <div class="phone">
+                <iframe src="../index.html?cozie=report-demo&amp;demo=home-preview#v1/nudge" title="从首页提醒进入添加设备的演示" tabindex="-1"></iframe>
+              </div>
+            </div>
+            <div class="demo-details">
+              <h3>从提醒开始添加设备</h3>
+              <ul class="demo-steps">
+                <li><strong>Reminders</strong><span>点击添加设备提醒旁的 Start，进入设备页。</span></li>
+                <li><strong>Add device</strong><span>点右上角加号，选择 Add device，进入设备类型选择页。</span></li>
+              </ul>
+              <p class="demo-status" role="status" hidden></p>
+            </div>
+          </div>
+        </section>
+        <section class="stage stage-feature" id="connect" aria-labelledby="connect-title">
+          <h2 id="connect-title">完成设备添加</h2>
+          <p>首页发现 V3 后，用户可以从设备页打开设备助手，也可以先进入控制页，有需要时再从 Cozie AI 回看。</p>
+          <div class="demo">
+            <div class="demo-visual">
+              <div class="phone">
+                <iframe src="../index.html?cozie=report-demo&amp;demo=device-setup#v1/nudge" title="V3 设备添加和设备助手演示画面" tabindex="-1"></iframe>
+              </div>
+            </div>
+            <div class="demo-details">
+              <h3>从连接 V3 到回看设备助手</h3>
+              <ol class="demo-steps" aria-label="设备添加演示步骤">
+                <li aria-current="step"><strong>在首页连接设备</strong><span>从底部弹窗进入连接页，确认后打开设备列表。</span></li>
+                <li><strong>打开设备助手</strong><span>在设备列表点 Get Start，查看欢迎页和设置步骤。</span></li>
+                <li><strong>跳过引导</strong><span>点 Skip 或详情页左上角的 ×，直接进入 V3 控制页。温馨提示和大兔子显示 5 秒。</span></li>
+                <li><strong>点开 Cozie AI</strong><span>从大兔子进入对话，第一张技能卡是 Quick start guide。</span></li>
+                <li><strong>回看设备助手</strong><span>点击 Quick start guide，回到设备助手欢迎页。</span></li>
+              </ol>
+              <p class="demo-status" role="status" hidden></p>
+            </div>
+          </div>
+        </section>
+        <section class="stage stage-feature" id="prepare" aria-labelledby="prepare-title">
+          <h2 id="prepare-title">准备吸乳</h2>
+          <p>用户可以先跳过新手引导，想回看时再从 Cozie AI 打开。</p>
+          <div class="demo">
+            <div class="demo-visual">
+              <div class="phone">
+                <iframe src="../index.html?cozie=report-demo#device" title="Air 2 新手引导演示画面" tabindex="-1"></iframe>
+              </div>
+            </div>
+            <div class="demo-details">
+              <h3>跳过以后，随时回来</h3>
+              <ol class="demo-steps" aria-label="演示步骤">
+                <li aria-current="step"><strong>查看新手引导</strong><span>控制页高亮左右吸奶器的轮廓。</span></li>
+                <li><strong>点击 Skip</strong><span>回到控制页，温馨提示与放大的兔子同时出现。</span></li>
+                <li><strong>点开 Cozie AI</strong><span>底部的第一张技能卡变为 Feature guide。</span></li>
+                <li><strong>重新打开引导</strong><span>点击 Feature guide，回到引导的第一步。</span></li>
+              </ol>
+              <p class="demo-status" role="status" hidden></p>
+            </div>
+          </div>
+        </section>
+        <section class="stage stage-feature" id="pumping" aria-labelledby="pumping-title">
+          <h2 id="pumping-title">开始吸乳</h2>
+          <p>点击 Start Pumping 后，Cozie AI 先在控制页打招呼。演示随后模拟低电量和吸乳超过 30 分钟两种情况。</p>
+          <div class="demo" data-replay-delay="6000">
+            <div class="demo-visual">
+              <div class="phone">
+                <iframe src="../index.html?cozie=report-demo&amp;demo=pumping#device" title="V3 Pro 开始吸乳、低电量和超时提示演示画面" tabindex="-1"></iframe>
+              </div>
+            </div>
+            <div class="demo-details">
+              <h3>吸乳时的三条提示</h3>
+              <ol class="demo-steps" aria-label="开始吸乳演示步骤">
+                <li aria-current="step"><strong>开始吸乳</strong><span>点击 Start Pumping 后，页内出现温馨提示，兔子放大。</span></li>
+                <li><strong>低电量</strong><span lang="en">Low battery. Please charge immediately.</span></li>
+                <li><strong>吸乳超过 30 分钟</strong><span lang="en">Pumping should not exceed 30 minutes. Please take a break.</span></li>
+                <li><strong>提示收起</strong><span>兔子缩回原来的大小，设置入口重新出现。</span></li>
+              </ol>
+              <p class="demo-status" role="status" hidden></p>
+            </div>
+          </div>
+        </section>
+        <section class="stage" id="finish" aria-labelledby="finish-title">
+          <h2 id="finish-title">完成首次吸乳</h2>
+          <p>在结算页查看本次奶量和吸乳方案，为下次吸乳留下参考。</p>
+          <div class="stage-route"><div><p>结算页 → 本次奶量与吸乳方案</p></div></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

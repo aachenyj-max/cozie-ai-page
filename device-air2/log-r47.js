@@ -37,8 +37,8 @@
       ? '<label class="v4-amount-number"><input type="number" name="' + side + '" aria-label="' + label + ' milk amount in ounces" inputmode="decimal" min="0" max="' + capacityOz().toFixed(2) + '" step="0.01" required value="' + safeAmount.toFixed(2) + '"><small>oz</small></label>'
       : '<p class="v4-amount-number">' + safeAmount.toFixed(1) + '<small>oz</small></p>';
     return '<div class="v4-vessel-wrap r47-log-wrap">' +
-      '<div class="r37-log-vessel r47-log-' + side + '" style="' + styles + '">' +
-        '<img class="r37-log-base" src="' + asset(side === 'l' ? 'log-l.svg' : 'log-r.svg') + '" alt="">' +
+      '<div class="r37-log-vessel r47-log-' + side + '"' + (reportEditor ? '' : ' data-r47-vessel="' + side + '"') + ' style="' + styles + '">' +
+        '<img class="r37-log-base" src="' + asset(side === 'l' ? 'log-l.svg' : 'log-r.svg') + '" alt="" draggable="false">' +
         '<span class="r37-log-fill" aria-hidden="true"><img src="' + asset('log-milk.svg') + '" alt=""></span>' +
         (singleSide ? '<span class="r47-single-side-label" aria-hidden="true">' + side.toUpperCase() + '</span>' : '') +
         '<button ' + control + '>' +
@@ -56,8 +56,9 @@
   window.air2LogAmounts = function (left, right, reportEditor, singleSide) {
     var voiceIcon = reportEditor ? '' :
       '<button type="button" class="r47-voice-icon" aria-label="Voice input" title="Start voice input" aria-pressed="false">' +
+      '<span class="r47-voice-art" aria-hidden="true"><span class="r47-voice-art-base"></span><span class="r47-voice-art-top"></span><span class="r47-voice-art-center"></span><span class="r47-voice-art-left"></span><span class="r47-voice-art-bottom"></span></span>' +
       '<span class="r47-voice-symbol" aria-hidden="true">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">' +
       '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>' +
       '</span>' +
       '<span class="r47-voice-details" aria-hidden="true"><span class="r47-voice-bars">' +
@@ -339,31 +340,33 @@
   var drag;
   function cap() { return typeof window.air2CapacityOz === "function" ? window.air2CapacityOz() : 180 / 29.5735; }
   function clamp(value) { return Math.round(Math.max(0, Math.min(cap(), value)) * 10) / 10; }
-  function sync(side, amount) {
-    var vessel = document.querySelector(".r47-log-" + side);
-    if (!vessel) return;
+  function sync(vessel, amount) {
     window.air2PaintLogVessel(vessel, amount);
     var label = vessel.parentNode.querySelector(".v4-amount-number");
     if (label) label.innerHTML = amount.toFixed(1) + "<small>oz</small>";
   }
   document.addEventListener("pointerdown", function (event) {
-    var button = event.target.closest("[data-r47-milk]");
-    if (!button) return;
+    var vessel = event.target.closest("[data-r47-vessel]");
+    if (drag || event.button !== 0 || !vessel) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    var side = button.dataset.r47Milk;
-    drag = { side: side, id: event.pointerId, y: event.clientY, start: Number(state[side === "l" ? "milkL" : "milkR"]) || 0 };
-    if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+    var key = vessel.dataset.r47Vessel === "l" ? "milkL" : "milkR";
+    drag = { vessel, key, id: event.pointerId, y: event.clientY, start: Number(state[key]) || 0,
+      range: vessel.querySelector(".r37-log-base").getBoundingClientRect().height || 149 };
+    vessel.setPointerCapture(event.pointerId);
   }, true);
   document.addEventListener("pointermove", function (event) {
     if (!drag || event.pointerId !== drag.id) return;
     event.preventDefault();
-    var amount = clamp(drag.start - (event.clientY - drag.y) / 149 * cap());
-    state[drag.side === "l" ? "milkL" : "milkR"] = amount;
-    sync(drag.side, amount);
+    if (event.clientY === drag.y && state[drag.key] === drag.start) return;
+    var amount = clamp(drag.start - (event.clientY - drag.y) / drag.range * cap());
+    if (state[drag.key] === amount) return;
+    state[drag.key] = amount;
+    sync(drag.vessel, amount);
     document.dispatchEvent(new Event("air2-amount-change"));
   }, true);
-  document.addEventListener("pointerup", function (event) {
-    if (drag && event.pointerId === drag.id) drag = null;
-  }, true);
-  document.addEventListener("pointercancel", function () { drag = null; }, true);
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    document.addEventListener(type, function (event) {
+      if (drag && event.pointerId === drag.id) drag = null;
+    }, true);
+  }
 }());

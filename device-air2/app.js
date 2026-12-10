@@ -59,6 +59,16 @@ function air2RhythmPlan(s) {
   return {sequence, durations, index};
 }
 
+function air2ProgramTimeline(s) {
+  const {sequence, durations, index: activeIndex} = air2RhythmPlan(s);
+  const segments = sequence.map((mode, index) => {
+    const phase = ['stimulation','expression','mixed','rest'].includes(mode) ? mode : 'rest';
+    const current = index === activeIndex ? ' is-current' : '';
+    return `<i class="r49-program-segment is-${phase}${current}" style="--phase-weight:${durations[index]}" data-phase-index="${index}"></i>`;
+  }).join('');
+  return `<div class="r49-boost__program" role="img" aria-label="Program timeline, phase ${activeIndex + 1} of ${sequence.length}">${segments}</div>`;
+}
+
 function air2ProgramClock(s) {
   const {durations, index} = air2RhythmPlan(s);
   if (!s.running) return time(Math.round(durations.reduce((a,b) => a+b, 0)));
@@ -185,7 +195,7 @@ function advanceDemoClock() {
   const reset = state.timer !== demoClockValue;
   if (!state.running || reset) demoClockRemainder = 0;
   if (running && demoClockWasRunning && !reset) {
-    const showingNotice = state.page === 'control' && !!state.controlNotice;
+    const showingNotice = state.page === 'control' && !!state.controlNotice && !['pumping-start','start-warning'].includes(state.controlNotice.kind);
     const fast = state.auto && !state.selectedProgram && !showingNotice;
     const m5Manual = window.M5Control?.active() && !state.selectedProgram;
     const deviceRate = window.Air2PumpModels?.current().demoClockRate ?? (m5Manual ? 2 : 1);
@@ -201,7 +211,6 @@ function advanceDemoClock() {
 }
 setInterval(() => {
   const advanced = advanceDemoClock();
-  const alertChanged = window.PumpControlAlerts?.sync();
-  if ((advanced || alertChanged) && state.page !== 'list' && !h7RefreshDockClock()) view();
+  if (advanced && state.page !== 'list' && !h7RefreshDockClock()) view();
 }, 100);
 view();

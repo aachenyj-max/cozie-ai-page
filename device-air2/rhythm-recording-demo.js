@@ -226,12 +226,11 @@
     return '<section class="v4 v4-list r2-list rr-list"><header class="rr-sheet-heading">' + nav + '<h1 id="rr-list-title">List</h1></header>' +
       '<main class="rr-list-content">' + v4ListModeCards(true) +
       '<header class="rr-program-head"><span>Programs</span>' + (record ? '' : '<button type="button" data-rr="create">' + icon('list-create.svg') + ' Create</button>') +
-      '</header>' + tabs() + '<section class="rr-program-list rr-program-list-' + state.rrListTab + '">' + programs + '</section></main>' +
-      (state.rrPendingProgram ? confirmProgram() : '') + '</section>';
+      '</header>' + tabs() + '<section class="rr-program-list rr-program-list-' + state.rrListTab + '">' + programs + '</section></main></section>';
   }
 
   function confirmProgram() {
-    return '<div class="v4-overlay"><section class="v4-confirm rr-confirm"><h2>Switch to ' + escapeHTML(state.rrPendingProgram) + '?</h2><p>' + (state.running ? 'Your session time and milk totals will carry over.' : 'Start this rhythm.') + '</p><button type="button" data-rr="confirm-program">Confirm Switch</button><button type="button" data-rr="cancel-program">Not Now</button></section></div>';
+    return '<div class="v4-overlay v4-centered-overlay rr-confirm-overlay"><section class="v4-confirm rr-confirm" role="alertdialog" aria-modal="true" aria-labelledby="rr-confirm-title" aria-describedby="rr-confirm-description"><h2 id="rr-confirm-title">Switch to ' + escapeHTML(state.rrPendingProgram) + '?</h2><p id="rr-confirm-description">' + (state.running ? 'Your session time and milk totals will carry over.' : 'Start this rhythm.') + '</p><button type="button" data-rr="confirm-program">Confirm Switch</button><button type="button" data-rr="cancel-program">Not Now</button></section></div>';
   }
 
   function phaseRow(name, duration, suction, speed, kind) {
@@ -327,10 +326,9 @@
       { name: 'Mixed', duration: '05:50', suction: '4', speed: '2', kind: 'mix' }
     ];
     var back = state.rrReturn === 'logged' ? 'back-logged' : (state.rrReturn === 'log' ? 'back-log' : 'back-created');
-    var pending = state.rrPendingProgram ? confirmProgram() : '';
     return '<section class="v4 rr-page rr-detail">' + v4Status() + pageHeader(title, back) + '<main><div class="rr-detail-meta ' + (source ? '' : 'no-source') + '">' + sourceLine(source) + '<small>' + meta + '</small></div><h2>Stable rhythm</h2><section class="rr-phase-list">' + phases.map(function (phase) {
       return phaseRow(phase.name, phase.duration, phase.suction, phase.speed, phase.kind);
-    }).join('') + '</section><p class="rr-clean-note">Brief adjustments, pauses, and interruptions were excluded.</p><div class="rr-detail-actions"><button class="rr-detail-save" type="button" data-rr="open-save">Save to Customize</button><button class="rr-detail-run" type="button" data-rr="start-recorded" aria-label="Run this rhythm">' + icon('list-play.svg', 'Run') + '</button></div></main>' + saveSheet() + pending + '</section>';
+    }).join('') + '</section><p class="rr-clean-note">Brief adjustments, pauses, and interruptions were excluded.</p><div class="rr-detail-actions"><button class="rr-detail-save" type="button" data-rr="open-save">Save to Customize</button><button class="rr-detail-run" type="button" data-rr="start-recorded" aria-label="Run this rhythm">' + icon('list-play.svg', 'Run') + '</button></div></main>' + saveSheet() + '</section>';
   }
 
   function sourceDetailPage() {
@@ -357,7 +355,7 @@
 
   function deleteSheet() {
     if (!state.rrDeleteOpen) return '';
-    return '<div class="v4-overlay rr-delete-overlay"><section class="rr-delete-sheet" role="alertdialog" aria-modal="true" aria-labelledby="rr-delete-title"><h2 id="rr-delete-title">Delete this rhythm?</h2><p>This action can\'t be undone.</p><button class="rr-delete-primary" type="button" data-rr="confirm-delete">Delete</button><button type="button" data-rr="cancel-delete">Cancel</button></section></div>';
+    return '<div class="v4-overlay v4-centered-overlay rr-delete-overlay"><section class="rr-delete-sheet" role="alertdialog" aria-modal="true" aria-labelledby="rr-delete-title"><h2 id="rr-delete-title">Delete this rhythm?</h2><p>This action can\'t be undone.</p><button class="rr-delete-primary" type="button" data-rr="confirm-delete">Delete</button><button type="button" data-rr="cancel-delete">Cancel</button></section></div>';
   }
 
   function editPage() {
@@ -371,7 +369,7 @@
       '<main>' + (record ? '' : '<label class="rr-draft-name">Rhythm name<input value="' + escapeHTML(name) + '" maxlength="32"></label>') +
       '<p class="rr-edit-label">Run in Sequence</p><section class="rr-edit-phases">' + state.rrEditDraft.map(editPhaseRow).join('') +
       '</section><button class="rr-add-phase" type="button" data-rr="add-phase"><b aria-hidden="true">+</b> Add Section</button>' +
-      '<button class="rr-edit-save" type="button" data-rr="save-edit">Save</button></main>' + deleteSheet() + '</section>';
+      '<button class="rr-edit-save" type="button" data-rr="save-edit">Save</button></main>' + '</section>';
   }
 
   window.v4List = v4List = function () {
@@ -382,10 +380,12 @@
       'edit-rhythm': editPage
     };
     var render = pages[state.rrPanel] || programList;
+    var modal = state.rrPendingProgram ? confirmProgram() : deleteSheet();
     var entering = !host.querySelector('.rr-list-layer:not(.rr-list-leaving)');
     return '<div class="rr-list-layer' + (entering ? ' rr-list-entering' : '') + '">' +
       '<div class="rr-list-underlay" inert></div><div class="rr-list-scrim" data-rr="close-list" aria-hidden="true"></div>' +
-      '<div class="rr-list-sheet" role="dialog" aria-modal="true" aria-label="Pumping mode and programs">' + render() + '</div></div>';
+      '<div class="rr-list-sheet" role="dialog" aria-modal="true" aria-label="Pumping mode and programs"' +
+      (modal ? ' inert' : '') + '>' + render() + '</div>' + modal + '</div>';
   };
 
   function phaseKind(name) {
@@ -669,7 +669,6 @@
         window.Air2Report?.sample(state, true);
         window.Air2Report?.endLetdown(state, 'phase');
       } else {
-        window.PumpControlAlerts?.reset();
         state.timer = 0;
         state.milkL = state.milkR = 0;
         state.stoppedSides = {l:false, r:false};
@@ -772,15 +771,16 @@
   }, true);
 
   host.addEventListener('keydown', function (event) {
-    var sheet = event.target.closest('.rr-list-layer:not(.rr-list-leaving) .rr-list-sheet');
-    if (!sheet) return;
+    var layer = event.target.closest('.rr-list-layer:not(.rr-list-leaving)');
+    if (!layer) return;
+    var sheet = layer.querySelector('.rr-list-sheet');
+    var scope = layer.querySelector(':scope > .v4-centered-overlay') || sheet.querySelector('.v4-overlay') || sheet;
     if (event.key === 'Escape') {
       event.preventDefault();
-      (sheet.querySelector('[data-rr="cancel-program"], [data-rr="cancel-save"], [data-rr="cancel-delete"]') ||
-        sheet.querySelector('.rr-sheet-nav, .rr-page-header > button')).click();
+      (scope.querySelector('[data-rr="cancel-program"], [data-rr="cancel-save"], [data-rr="cancel-delete"]') ||
+        sheet.querySelector('.rr-sheet-nav, .rr-page-header > button'))?.click();
     }
     if (event.key === 'Tab') {
-      var scope = sheet.querySelector('.v4-overlay') || sheet;
       var controls = Array.from(scope.querySelectorAll('button, select, input, summary'))
         .filter(function (control) { return !control.disabled && control.getClientRects().length; });
       var first = controls[0], last = controls[controls.length - 1];

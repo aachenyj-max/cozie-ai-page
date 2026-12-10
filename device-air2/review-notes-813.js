@@ -53,7 +53,7 @@
     if (!Array.isArray(state.air2SessionHistory)) state.air2SessionHistory = [];
     var id = state.air2ActiveSessionId || ('session-' + Date.now());
     var existing = state.air2SessionHistory.find(function (item) { return item.id === id; });
-    var record = { id: id, left: state.lastSessionL, right: state.lastSessionR, total: state.lastSessionTotal, recordedAt: existing?.recordedAt ?? Date.now() };
+    var record = { id: id, left: state.lastSessionL, right: state.lastSessionR, total: state.lastSessionTotal, recordedAt: existing?.recordedAt ?? Date.now(), model: window.Air2PumpModels.current().name };
     if (existing) Object.assign(existing, record);
     else state.air2SessionHistory.push(record);
     state.air2ActiveSessionId = id;
@@ -212,7 +212,6 @@
       id: Date.now() + Math.random(),
       text: phase === 'warning' ? 'Air leak detected' : 'Suction pressure normal'
     };
-    if (phase === 'warning') window.PumpControlAlerts?.triggerLeak(true);
     v4View();
   }
   function air2ShowLeakSequence() {
@@ -249,22 +248,6 @@
   }
   window.air2ShowLeakSequence = air2ShowLeakSequence;
 
-  /* Convert only the leak notification to the compact Figma 60:5908 glass
-     pill. Other let-down/end notices retain their established presentation. */
-  var r72Control = window.v4Control || v4Control;
-  window.v4Control = v4Control = function () {
-    var markup = r72Control.apply(this, arguments);
-    var notice = state.controlNotice;
-    if (!notice || notice.kind !== 'leak') return markup;
-    var phase = notice.phase || 'warning';
-    var classes = phase === 'closing-recovered' ? 'r72-closing r72-recovered' : 'r72-' + phase;
-    var leakMarkup = '<section class="c36-notice c36-leak r72-leak-notice ' + classes + '" data-notice="' + notice.id + '">' +
-      '<div class="r72-leak-stage r72-leak-warning"><div class="r72-leak-line"><i class="r72-alert-mark">!</i><b>Check wearing angle</b><span class="r72-up-caret">⌃</span><img src="./assets/figma-r72/notice-close.svg" alt=""></div><small>Follow the guide to adjust it</small></div>' +
-      '<div class="r72-leak-stage r72-leak-recovered"><div class="r72-leak-line"><i class="r72-check-mark">✓</i><b>Wearing angle restored</b><img src="./assets/figma-r72/notice-close.svg" alt=""></div><small>Pumping has resumed</small></div>' +
-      '</section>';
-    return markup.replace(/<section class="c36-notice[\s\S]*?<\/section>/, leakMarkup);
-  };
-
   /* Live flow readouts sit above each running bowl. They are rendered with the
      bowl once, then refreshed in-place by updateRunningControl below. */
   var r60Hardware = window.v4Hardware;
@@ -279,11 +262,6 @@
     var html = r60Hardware.apply(this, arguments);
     if (!state.running) return html;
     var readout = '<span class="r60-flow-readout" data-flow-side="' + side + '"><b>' + sideFlowOz(side).toFixed(3) + '</b><em>oz/s</em></span>';
-    if (state.leakAdjusting && state.leakSide === side) {
-      html = html.replace(/(<span class="c32-vessel)([^>]*>)/, '$1 r97-leak-adjusting$2');
-      html = html.replace(/(<span class="c32-vessel[^>]*>)/,
-        '<img class="r97-leak-guide" src="' + r2Asset('fit-guide.svg') + '" alt="Adjust leaking bowl angle">$1');
-    }
     return html.replace(/(<span class="c32-vessel[^>]*>)/, '$1' + readout);
   };
 
@@ -568,7 +546,7 @@
   function controlSignature() {
     /* flowKind changes are paint-only. Including them here rebuilt both flow
        labels and restarted their entrance animation during ordinary ticks. */
-    return [state.page, state.modal || '', state.mode, !!state.auto, state.selectedProgram || '', Number(state.rhythmIndex) || 0, !!state.running, !!state.paused, state.levelL, state.levelR, state.speed, state.m5Side, state.m5Synced, state.controlNotice?.id, window.PumpControlAlerts?.current()?.id].join('|');
+    return [state.page, state.modal || '', state.mode, !!state.auto, state.selectedProgram || '', Number(state.rhythmIndex) || 0, !!state.running, !!state.paused, state.levelL, state.levelR, state.speed, state.m5Side, state.m5Synced, pumpControlNotice()?.id].join('|');
   }
   function updateRunningControl() {
     var host = document.querySelector('#demo .v4-control');
@@ -633,7 +611,15 @@
   }
   window.v4View = function () {
     var signature = controlSignature();
-    if (state.page === 'control' && !state.modal && signature === r54Signature && updateRunningControl()) return;
+    if (state.page === 'control' && !state.modal) {
+      // Keep the finish button and its progress animation alive during a hold.
+      if (v4Hold && state.running) {
+        v4HoldNeedsRender = signature !== r54Signature;
+        updateRunningControl();
+        return;
+      }
+      if (signature === r54Signature && updateRunningControl()) return;
+    }
     var result = r54View.apply(this, arguments);
     r54Signature = controlSignature();
     return result;
