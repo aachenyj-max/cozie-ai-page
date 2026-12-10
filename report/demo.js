@@ -303,14 +303,29 @@
   }
 
   function playPumpingReport(schedule, from) {
-    const scroll = selector => {
+    const scroll = (selector, duration = 0) => {
       const target = find(selector);
       if (!target) throw new Error('Missing pumping report section: ' + selector);
       const pane = target.closest('.report-scroll');
-      pane.scrollTo({
-        top:pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 14,
-        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-      });
+      const headerBottom = find('.air2-report .report-header').getBoundingClientRect().bottom;
+      const start = pane.scrollTop;
+      const end = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight,
+        start + target.getBoundingClientRect().top - headerBottom - 14));
+      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!duration || reduceMotion) {
+        pane.scrollTo({top:end, behavior:reduceMotion ? 'instant' : 'smooth'});
+        return;
+      }
+      const run = playback;
+      const startedAt = performance.now();
+      function frame(now) {
+        if (run !== playback || !pane.isConnected) return;
+        const progress = Math.min(1, (now - startedAt) / duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        pane.scrollTop = start + (end - start) * eased;
+        if (progress < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
     };
     showPumpingReport();
     const offset = [0, 2150, 5650, 9350, 14750][from];
@@ -330,7 +345,7 @@
     });
     if (from <= 2) schedule(8100 - offset, () => tap('.air2-report .r47-voice-icon'));
     step(3, 9800, () => {
-      scroll('.report-pattern-title');
+      scroll('.report-pattern-title', 780);
     });
     if (from <= 3) schedule(11600 - offset, () => {
       tap('.report-letdowns > summary');
