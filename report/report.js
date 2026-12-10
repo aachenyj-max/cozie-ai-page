@@ -55,27 +55,37 @@ function setupDemo(demo) {
   let nextCycle;
   let loadWhenVisible;
   let loadTimeout;
-  const loading = document.createElement('p');
+  let revealing = false;
+  const loading = document.createElement('div');
   loading.className = 'demo-loading';
-  loading.setAttribute('role', 'status');
-  const loadMessage = document.createElement('span');
-  loadMessage.textContent = '滚动到这里即可加载演示';
+  const progress = document.createElement('div');
+  progress.className = 'demo-progress';
+  progress.setAttribute('role', 'progressbar');
+  progress.setAttribute('aria-label', '演示加载进度');
+  const fill = document.createElement('span');
+  progress.append(fill);
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = '重新加载';
   retry.hidden = true;
-  loading.append(loadMessage, retry);
+  loading.append(progress, retry);
   phone.append(loading);
+
+  function showProgress(value, duration) {
+    fill.style.transitionDuration = duration + 'ms';
+    fill.style.transform = 'scaleX(' + value + ')';
+  }
 
   function loadDemo(reload = false) {
     clearTimeout(loadTimeout);
     const url = new URL(frame.dataset.src, location.href);
     if (reload) url.searchParams.set('retry', Date.now());
-    frame.src = url.href;
-    loadMessage.textContent = '正在加载演示…';
+    showProgress(0, 0);
+    fill.getBoundingClientRect();
+    showProgress(.8, 8000);
     retry.hidden = true;
+    frame.src = url.href;
     loadTimeout = setTimeout(() => {
-      loadMessage.textContent = '演示尚未加载完成';
       retry.hidden = false;
     }, 15000);
   }
@@ -147,12 +157,18 @@ function setupDemo(demo) {
     if (event.source !== frame.contentWindow || event.origin !== (origin === '*' ? 'null' : origin)) return;
     const {type, step, camera} = event.data || {};
     if (type === 'report-demo-camera' && playing) setCamera(camera);
-    if (type === 'report-demo-ready') {
-      ready = true;
+    if (type === 'report-demo-ready' && !ready && !revealing) {
+      revealing = true;
       clearTimeout(loadTimeout);
-      loading.hidden = true;
-      buttons.forEach(button => { button.disabled = false; });
-      if (visible) start();
+      retry.hidden = true;
+      showProgress(1, 180);
+      setTimeout(() => {
+        ready = true;
+        phone.classList.add('is-demo-ready');
+        loading.hidden = true;
+        buttons.forEach(button => { button.disabled = false; });
+        start();
+      }, 220);
     }
     if (type === 'report-demo-step' && playing) {
       showStep(step);
