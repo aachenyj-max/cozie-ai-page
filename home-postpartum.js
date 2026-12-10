@@ -227,7 +227,10 @@ export function v1PostpartumHome() {
       return v1Dialog('Notifications', body);
     }
     if (action === 'reminders') return v1Dialog('Reminders', v1Element('p',reminderRows.map(([label]) => label).join(' · '),'postpartum-modal-copy'));
-    if (action === 'add-device') { location.hash = 'device'; return; }
+    if (action === 'add-device') {
+      window.dispatchEvent(new Event('device-assistant-select-device'));
+      return;
+    }
     if (action === 'chat') return v1Legacy('chat');
     if (action === 'toggle-pumping') {
       v1PumpingReminderDone = !v1PumpingReminderDone;

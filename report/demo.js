@@ -115,7 +115,6 @@
     if (pumpingReport) return;
     if (homePreview) {
       find('.da-selection-toolbar [data-da="exit"]')?.click();
-      find('.d4-add[aria-expanded="true"]')?.click();
       if (location.hash !== '#v1/nudge') location.hash = 'v1/nudge';
       return;
     }
@@ -406,42 +405,27 @@
   function playHomePreview(schedule, from) {
     const reminderStart = () => find('#cozie-v1')?.shadowRoot?.querySelector('[data-home-action="add-device"]');
 
-    function openDevice(animate) {
-      const start = reminderStart();
-      if (!start) throw new Error('Add device reminder not found');
-      if (animate) showTap(start);
-      start.click();
-      camera();
-    }
-
     if (from === 0) {
       schedule(1100, () => {
         focusOn(reminderStart()?.closest('.postpartum-reminder'), 1.26);
         post('report-demo-step', 0);
       });
-      schedule(3000, () => openDevice(true));
-    } else {
-      openDevice(false);
     }
-    const offset = from === 1 ? 3250 : 0;
-    schedule(3900 - offset, () => {
-      const add = find('.d4-add');
-      if (!add) throw new Error('Device menu button not found');
-      focusOn(add, 1.38);
+    const openAt = from === 0 ? 3000 : 0;
+    schedule(openAt, () => {
+      const start = reminderStart();
+      if (!start) throw new Error('Add device reminder not found');
+      if (from === 0) showTap(start);
+      start.click();
+      camera();
       post('report-demo-step', 1);
     });
-    schedule(4550 - offset, () => tap('.d4-add'));
-    schedule(4920 - offset, () => focusOn('[data-d4-menu="add"]', 1.35));
-    schedule(5900 - offset, () => {
-      tap('[data-d4-menu="add"]');
-      camera();
-    });
-    schedule(6600 - offset, () => focusOn('.da-selection-notice:not([hidden])', 1.27));
-    schedule(9650 - offset, () => {
+    schedule(openAt + 700, () => focusOn('.da-selection-notice:not([hidden])', 1.27));
+    schedule(openAt + 3750, () => {
       tap('[data-da="dismiss-selection-notice"]');
       camera();
     });
-    schedule(10600 - offset, complete);
+    schedule(openAt + 4700, complete);
   }
 
   function play(from = 0) {
