@@ -1,7 +1,9 @@
+import { installAllSkillsStyles, openAllSkills } from './all-skills.js';
 import { people, prompts, plans, recordTypes, safety, errors, scenarios, sourcePdfs } from './fixtures.js';
 
 const app = document.querySelector('#app');
 const appContent = document.querySelector('#app-content');
+installAllSkillsStyles(document.head);
 const storeKey = 'cozie-prototype-v1';
 const id = () => crypto.randomUUID();
 const samplePhoto = 'assets/sample-photo.png';
@@ -16,6 +18,7 @@ let attempt = 0;
 let viewVersion = 0;
 let lastDialog;
 let focusReturn;
+let closeChatSkills;
 let viewRecordIds = new Set();
 let localFiles = new Map();
 
@@ -91,11 +94,9 @@ function closeSheet() {
     location.hash = state.calendarReturn || state.checklistReturn;
     return;
   }
-  const returningFromSkills = state.sheet?.type === 'skills';
   state.sheet = null;
   render();
-  const target = returningFromSkills ? app.querySelector('.skill-menu') : focusReturn;
-  if (target?.isConnected) target.focus();
+  if (focusReturn?.isConnected) focusReturn.focus();
   focusReturn = null;
 }
 function toast(message) {
@@ -175,7 +176,7 @@ function chatSkills() {
 }
 function quickActions() {
   return '<div class="quick-actions" role="group" aria-label="Cozie skills">' +
-    action('skills', 'Browse skills', 'cozie-skill-menu', 'chip skill-menu', 'aria-haspopup="dialog" data-node-id="14:14699"') +
+    action('skills', 'Browse skills', 'cozie-skill-menu', 'chip skill-menu', 'aria-haspopup="dialog" aria-expanded="' + Boolean(closeChatSkills) + '" data-node-id="14:14699"') +
     chatSkills().map(([key, title, asset]) =>
       '<button type="button" class="chip" data-action="' + key + '">' + icon(asset) + title + '</button>').join('') + '</div>';
 }
@@ -463,9 +464,6 @@ function confirmation(sheet, title, message, label) {
 }
 function sheetContent(sheet) {
   switch (sheet.type) {
-    case 'skills': return { title: 'Cozie skills', body: '<div class="sheet-list">' +
-      chatSkills().map(([key, title]) => button('pick-skill', title, '', 'data-value="' + key + '"')).join('') +
-      '</div>', css: 'bottom-sheet' };
     case 'message-menu': return { title: 'Message', body: '<div class="sheet-list">' +
       button('copy', 'Copy', '', 'data-value="' + sheet.id + '"') + button('modify', 'Modify', '', 'data-value="' + sheet.id + '"') + '</div>', css: 'compact' };
     case 'history': return { title: 'History', body: historySheet(), css: 'history-sheet' };
@@ -916,10 +914,23 @@ function handleAction(actionName, value, element) {
       }
       save(); return closeSheet();
     case 'suggest': return sendMessage(value);
-    case 'skills': return showSheet('skills');
-    case 'pick-skill':
-      closeSheet();
-      return handleAction(value);
+    case 'skills':
+      closeChatSkills = openAllSkills({
+        host: app, background: appContent, opener: element,
+        getOpener: () => app.querySelector('.skill-menu'),
+        onClose: () => { closeChatSkills = undefined; },
+        select: (key, label) => {
+          if (key === 'lactation') return planOffer(key);
+          const type = { pumping: 'Pumping', feeding: 'Feeding', diaper: 'Diaper' }[key];
+          if (type) return handleAction('add-record', type);
+          const input = app.querySelector('#draft');
+          if (!input || input.disabled) return;
+          input.value = [input.value, label].filter(Boolean).join(' ');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+        },
+      });
+      return;
     case 'lactation': case 'sleep': return planOffer(actionName);
     case 'coming': return toast('Voice Log is coming soon.');
     case 'log':
@@ -1294,6 +1305,7 @@ function route() {
   render({ top: true });
 }
 window.addEventListener('hashchange', event => {
+  closeChatSkills?.({restoreFocus:false});
   if (location.hash === '#device') return;
   if (new URL(event.oldURL).hash === '#device' && location.hash.startsWith('#v1/')) return;
   route();

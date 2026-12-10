@@ -315,7 +315,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #demo .v4-control:is(:has(> .c36-pumping-start), :not(.has-c36-notice))::before {
+  #demo .v4-control:is(:has(> :is(.c36-pumping-start, .c36-guide-skip)), :not(.has-c36-notice))::before {
     transition: opacity 440ms ease-in-out;
   }
 }

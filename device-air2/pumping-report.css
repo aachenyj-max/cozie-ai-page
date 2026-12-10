@@ -103,11 +103,63 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 }
 /* Amount entry is part of the session report. */
 #demo > .v4-overlay:has(> .r47-log) {visibility:hidden;pointer-events:none}
-.report-entry.r47-log {left:auto!important;width:auto!important;height:auto!important;transform:none!important;position:relative;margin-bottom:24px;padding:20px 12px 18px;border-radius:24px;background:#fff;overflow:visible}
-.report-entry h2 {margin:0;text-align:center;color:#97002d;font:500 20px/28px Georgia,serif}
-.report-entry.r47-log .r47-log-amounts {margin:18px auto 0}
-.report-entry-duration {display:flex;justify-content:space-between;margin:22px 4px 0;padding:14px 16px;border-radius:18px;background:#f9f7f5}
-.report-entry-duration b {color:#97002d}
+.report-entry.r47-log {left:auto!important;width:auto!important;height:auto!important;transform:none!important;position:relative;margin-bottom:24px;padding:20px 12px 18px;border:1px solid #f1eff1;border-radius:20px;background:#fff;overflow:visible}
+.report-entry h2 {margin:0;text-align:center;color:#3e0010;font:400 12px/16px var(--font)}
+.report-entry-total {
+  margin:8px 0 0;text-align:center;color:#3e0010;
+  font-family:var(--font);font-size:40px;font-weight:300;line-height:48px;
+  font-variant-numeric:tabular-nums;
+}
+.report-entry-total small {margin-left:4px;font:400 16px/21px var(--font)}
+.report-entry.r47-log .r47-metric-amount {
+  grid-template-columns:minmax(0,157px) 34px minmax(0,157px);
+  margin:12px auto 0;
+}
+.report-entry.r47-log .r47-metric-amount.r47-single-amount {grid-template-columns:48px minmax(0,157px) 48px}
+.r47-metric-amount .r37-log-vessel {height:160px}
+.r47-metric-amount .r37-log-vessel > .r37-log-base,
+.r47-metric-amount .r37-log-vessel > .r47-metric-overlay {
+  top:1px;left:4px;width:131.563px;height:148.008px;
+  pointer-events:none;
+}
+.r47-metric-amount .r37-log-vessel > .r47-metric-overlay {z-index:1}
+.r47-metric-amount .r37-log-vessel > .r47-metric-glint {
+  top:1px;left:43px;width:53.7218px;height:35.063px;z-index:1;pointer-events:none;
+}
+.r47-metric-amount .r37-log-vessel > .r47-metric-side {
+  top:40%;left:0;width:100%;height:auto;z-index:1;color:#ffe8ee;
+  font:400 24px/30px Georgia,serif;text-align:center;filter:blur(3px);pointer-events:none;
+}
+.report-entry .r47-metric-amount .r37-log-fill img {
+  position:absolute;bottom:0;left:4.38px;display:block!important;
+  width:122.79px;height:139.408px;max-width:none;
+  clip-path:inset(max(0px,calc(139.408px - var(--fill-px))) 0 0);
+}
+.report-entry .r47-metric-amount .r37-log-fill::after {top:calc(149px - var(--fill-px))}
+.r47-metric-amount .r47-measure {height:136px;padding:8px 0;margin-top:11px;color:#786a73}
+.r47-metric-amount .r47-measure b {font-weight:400}
+.r47-metric-amount .r47-measure > span {height:76px;align-items:center}
+.r47-metric-amount .r47-measure img {display:block;flex:none;opacity:.5}
+.report-entry.r47-log .r47-metric-amount .v4-amount-number {
+  display:flex;align-items:baseline;justify-content:center;gap:2px;
+  width:min(100%,130px);min-width:0;margin:24px auto 0;padding:8px 4px;
+  font-family:var(--font);font-size:32px;font-weight:300;line-height:29px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+  box-shadow:0 4px 18px #0000000a;
+}
+.report-entry .r47-metric-amount .v4-amount-number small {color:#746670;font:400 16px/22px var(--font)}
+.report-entry .r47-metric-amount .r47-voice-icon {bottom:0}
+.report-entry-duration {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;
+  margin:22px 6px 0;padding:14px 15px;border:1px solid #efedf0;border-radius:31px;
+  font:500 16px/22px var(--font);
+}
+.report-entry-duration b {color:#770523;font:500 14px/18px var(--font);text-align:right}
+@media (max-width:350px) {
+  .r47-metric-amount .r37-log-vessel {zoom:.82}
+  .r47-metric-amount .r47-measure {height:112px}
+  .r47-metric-amount .r47-measure > span {height:60px}
+}
 
 /* Report headings and legend */
 .report-section-title > .report-ai-sparkle {margin-left:auto}
@@ -144,3 +196,37 @@ body:has(#demo > .air2-report-overlay) .demo-trigger-root {display:none}
 .report-heading-info > div {position:absolute;right:0;top:30px;z-index:4;width:220px;padding:12px;border-radius:12px;background:#fff;box-shadow:0 4px 20px #240f1b26;color:#66545e;font-size:12px;line-height:18px}
 .report-stages-title .report-save-program {margin-left:auto;min-width:0;white-space:nowrap}
 .report-stages-title .report-heading-info {margin-left:0}
+
+.report-settings-note {
+  --note-lines:1;
+  --note-sweep-steps:calc(var(--note-lines) + 1);
+  --note-sweep-step-duration:2.75s;
+  margin:0 0 16px;
+  color:#785568;
+  font-weight:400;
+  line-height:1.5;
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  @supports (background-clip:text) {
+    .report-settings-note.is-visible {
+      background-color:currentColor;
+      background-image:linear-gradient(105deg, transparent 43%, #fff 49%, #fff 51%, transparent 57%);
+      background-size:240% 1lh;
+      background-position:100% 0;
+      background-repeat:no-repeat;
+      background-clip:text;
+      -webkit-text-fill-color:transparent;
+      animation:
+        report-settings-sweep var(--note-sweep-step-duration) ease-in-out 220ms infinite both,
+        report-settings-next-line calc(var(--note-sweep-steps) * var(--note-sweep-step-duration)) steps(var(--note-sweep-steps)) 220ms infinite both;
+    }
+  }
+}
+@keyframes report-settings-sweep {
+  from {background-position-x:100%}
+  85%,to {background-position-x:0%}
+}
+@keyframes report-settings-next-line {
+  from {background-position-y:0}
+  to {background-position-y:calc(var(--note-sweep-steps) * 1lh)}
+}

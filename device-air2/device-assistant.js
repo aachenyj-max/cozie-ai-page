@@ -20,30 +20,39 @@
     ['wash.svg', 'Clean &amp; Assemble', 'Wash, dry, and put your pump together', '1min20s'],
     ['calendar.svg', 'First Use', 'Wear it and start your first session', '2min10s']
   ];
+  const deviceGroups = [
+    ['Breast pump', [
+      ['Mobile Flow', '../pump-models/m9.png'],
+      ['Air 1', 'catalog/air-1.webp'],
+      ['M5 Smart', '../pump-models/m5-smart.png'],
+      ['V3', 'catalog/v3.webp'],
+      ['W1', 'catalog/w1.webp'],
+      ['Wellness Warm', 'catalog/wellness-warm.webp']
+    ]],
+    ['Baby monitor', [
+      ['BM04/BM04S', 'catalog/bm04.webp'],
+      ['BM08', 'catalog/bm08.webp']
+    ]],
+    ['Sound Machine', [['WN02', 'catalog/wn02.webp']]]
+  ];
+  const selectionIcon = path =>
+    `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   let screen = '';
+  let discoveryReturnScreen = null;
+  let discoveryTimer;
   let deviceList = 'v3';
   let addedTimer;
+  let selectionTimer;
 
   function discovery() {
     return `<div class="da-scrim" data-da="exit"></div>
-      <section class="da-discovery" role="dialog" aria-modal="true" aria-labelledby="da-discovery-title">
-        <h1 id="da-discovery-title">V3</h1><p>Connection Successful</p>
-        ${img('pump.png', 'da-device-photo', 'V3 breast pump')}
-        ${button('connect', 'Done', 'da-primary da-neutral')}
+      <section class="da-discovery" role="dialog" aria-modal="true" aria-labelledby="da-discovery-title"
+        tabindex="-1" aria-describedby="da-discovery-status" data-discovery-phase="found">
+        <h1 id="da-discovery-title">V3</h1>
+        <p class="da-discovery-copy"><span id="da-discovery-status" role="status">Device Found</span><span class="da-discovery-dots" aria-hidden="true">…</span></p>
+        <div class="da-discovery-visual">${img('pump.png', 'da-device-photo', 'V3 breast pump')}</div>
+        <button class="da-primary da-neutral" type="button" data-da="exit" disabled>Done</button>
       </section>`;
-  }
-
-  function connection() {
-    return `<div class="da-connecting-status" aria-hidden="true">${img('time.svg')}
-        <span>${img('cell.svg')}${img('wifi.svg')}<i class="da-connecting-battery">${img('battery.svg')}</i></span></div>
-      <header class="da-toolbar">
-        ${button('discovery', img('back.svg'), 'da-back', 'Back')}
-        <h1 tabindex="-1">Connecting</h1>
-      </header>
-      ${img('pump.png', 'da-connecting-photo', 'V3 breast pump')}
-      <div class="da-connection-copy"><p>V3</p><p>Connect Successfully ${img('check.svg')}</p></div>
-      ${actions(button('connected', 'Done', 'da-primary da-neutral'))}
-      <span class="da-home-indicator" aria-hidden="true"></span>`;
   }
 
   function otherDevices() {
@@ -161,19 +170,51 @@
   }
 
   function selection() {
-    return `<div class="da-selection-scroll"><img class="da-selection-art" src="${asset('device-selection.png')}" alt="选择设备类型。附近设备正在搜索；可手动选择吸奶器、婴儿监视器和声音设备。"></div>
-      <button type="button" class="da-selection-back" data-da="exit" aria-label="返回我的设备"></button>
-      <button type="button" class="da-selection-refresh" data-da="refresh-selection" aria-label="重新搜索附近设备"></button>
-      <span class="da-selection-status" role="status" hidden>正在搜索附近设备</span>`;
+    const scan = selectionIcon('M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2m2-4h14');
+    const refresh = selectionIcon('M20 4v5h-5m-11 2a8 8 0 0 1 13.7-5.7L20 9M4 20v-5h5m11-2a8 8 0 0 1-13.7 5.7L4 15');
+    const bluetooth = selectionIcon('M12 2l5.5 5-11 10M12 22l5.5-5-11-10M12 2v20');
+    return `<div class="da-selection" lang="zh-CN">
+      <header class="da-toolbar da-selection-toolbar">
+        ${button('exit', img('back.svg'), 'da-back', '返回我的设备')}
+        <h1 tabindex="-1">选择设备类型</h1>
+        ${button('scan-selection', scan, 'da-round da-selection-scan', '扫描设备二维码')}
+      </header>
+      <div class="da-selection-scroll">
+        <section class="da-selection-panel da-nearby" aria-labelledby="da-nearby-title">
+          <header>
+            <h2 id="da-nearby-title">附近设备</h2>
+            ${button('refresh-selection', refresh, 'da-round da-selection-refresh', '重新搜索附近设备')}
+          </header>
+          <div class="da-nearby-search">
+            <span class="da-bluetooth">${bluetooth}</span>
+            <p>正在搜索附近设备</p>
+          </div>
+        </section>
+        <section class="da-selection-panel da-manual" aria-labelledby="da-manual-title">
+          <h2 id="da-manual-title">手动添加设备</h2>
+          ${deviceGroups.map(([name, devices]) => `<section class="da-device-group" lang="en">
+            <h3>${name}</h3>
+            <ul>${devices.map(([model, photo]) => `<li class="da-catalog-device">
+              ${img(photo, 'da-catalog-photo')}
+              <span>${model}</span>
+            </li>`).join('')}</ul>
+          </section>`).join('')}
+        </section>
+      </div>
+      <div class="da-selection-status" role="status" aria-live="polite"></div>
+    </div>`;
   }
 
-  const views = { discovery, connect: connection, list, welcome, detail: () => detail(false), last: () => detail(true), finish, selection };
+  const views = { discovery, list, welcome, detail: () => detail(false), last: () => detail(true), finish, selection };
 
-  function show(next, { focus = true } = {}) {
+  function show(next, { focus = true, navigate = true } = {}) {
+    clearTimeout(selectionTimer);
+    clearTimeout(discoveryTimer);
     screen = next;
     const atHome = next === 'discovery';
+    if (!atHome) discoveryReturnScreen = null;
     const targetRoute = atHome ? '#v1/nudge' : '#device';
-    if (next && location.hash !== targetRoute && !(atHome && !location.hash)) {
+    if (navigate && next && location.hash !== targetRoute && !(atHome && !location.hash)) {
       location.hash = targetRoute.slice(1);
     }
     (atHome ? page.querySelector('.prototype-tab-shell') : shell).append(assistant);
@@ -188,26 +229,45 @@
   }
 
   function focusView() {
-    assistant.querySelector(screen === 'discovery' ? '.da-discovery button' : 'h1')?.focus({ preventScroll: true });
+    const target = screen === 'discovery'
+      ? assistant.querySelector('.da-discovery button:not(:disabled)') || assistant.querySelector('.da-discovery')
+      : assistant.querySelector('h1');
+    target?.focus({ preventScroll: true });
   }
 
   function stop() {
     const atHome = screen === 'discovery';
-    clearTimeout(addedTimer);
-    show('');
+    if (discoveryReturnScreen === null) {
+      clearTimeout(addedTimer);
+      show('');
+    } else {
+      show(discoveryReturnScreen, { focus: false, navigate: false });
+    }
     const target = atHome ? page.querySelector('.demo-trigger-toggle') : demo.querySelector('.d4-add, [data-v4="device"]');
     target?.focus({ preventScroll: true });
+  }
+
+  function showDiscovery() {
+    if (screen !== 'discovery') discoveryReturnScreen = screen;
+    show('discovery');
+    const dialog = assistant.querySelector('.da-discovery');
+    const status = dialog.querySelector('#da-discovery-status');
+    discoveryTimer = setTimeout(() => {
+      dialog.dataset.discoveryPhase = 'connecting';
+      status.textContent = 'Connecting';
+      discoveryTimer = setTimeout(() => {
+        dialog.dataset.discoveryPhase = 'connected';
+        status.textContent = 'Connection Successful';
+        dialog.querySelector('button').disabled = false;
+        focusView();
+      }, 1450);
+    }, 850);
   }
 
   function start() {
     clearTimeout(addedTimer);
     deviceList = 'v3';
-    show('discovery');
-  }
-
-  function afterConnection() {
     show('list');
-    if (deviceList !== 'v3') return;
     addedTimer = setTimeout(() => {
       if (deviceList !== 'v3') return;
       deviceList = 'added';
@@ -232,16 +292,29 @@
     }
     state.page = 'control';
     state.modal = null;
-    if (skipped) window.PumpBeginnerGuide.showSkipNotice('device');
-    else v4View();
+    v4View();
     show('');
+    if (skipped) window.PumpBeginnerGuide.showSkipNotice('device');
     demo.querySelector(skipped ? '[data-cozie-guide-notice="device"]' : '.v3-pro-mode-heading')?.focus({ preventScroll: true });
+  }
+
+  function notifySelection(message) {
+    const status = assistant.querySelector('.da-selection-status');
+    status.textContent = message;
+    clearTimeout(selectionTimer);
+    selectionTimer = setTimeout(() => { status.textContent = ''; }, 2200);
   }
 
   const commands = {
     exit: stop,
-    'refresh-selection'() { const status = assistant.querySelector('.da-selection-status'); status.hidden = false; },
-    connected: afterConnection,
+    'refresh-selection'() {
+      const search = assistant.querySelector('.da-nearby-search');
+      search.getAnimations({ subtree: true }).forEach(animation => {
+        animation.currentTime = 0;
+      });
+      notifySelection('正在重新搜索附近设备');
+    },
+    'scan-selection'() { notifySelection('当前原型暂不支持扫码'); },
     skip: () => openV3(true),
     'open-v3': () => openV3(false),
     'add-device'() {
@@ -278,20 +351,21 @@
     if (event.key === 'Tab' && (preview || screen === 'discovery')) {
       event.preventDefault();
       event.stopPropagation();
-      (preview || assistant).querySelector('button').focus();
+      if (preview) preview.querySelector('button').focus();
+      else focusView();
     }
     if (event.key === 'Escape') {
       if (page.querySelector('.demo-trigger-root.is-open')) return;
       event.preventDefault();
       event.stopPropagation();
       if (preview) setPreview(false);
-      else if (screen === 'connect') show('discovery');
-      else if (screen === 'list' || screen === 'discovery') stop();
+      else if (screen === 'list' || screen === 'discovery' || screen === 'selection') stop();
       else if (screen === 'detail' || screen === 'last') commands.skip();
       else show('list');
     }
   }, true);
   window.addEventListener('device-assistant-demo', start);
-  window.addEventListener('device-assistant-select-device', () => show('selection', { focus: false }));
+  window.addEventListener('device-assistant-show-discovery', showDiscovery);
+  window.addEventListener('device-assistant-select-device', () => show('selection'));
   window.addEventListener('device-assistant-open-quick-guide', () => show('welcome'));
 })();

@@ -27,8 +27,8 @@ const resolveAsset = key => {
 };
 const inlineAssets = text => text.replace(assetPath, resolveAsset);
 const stripModule = text => text.replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
-const [index, device, rawStyles, fixtures, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar, tabs, postpartumHome] = await Promise.all([
-  read('cozie-view.template'),read('device-view.template'),read('styles.css'),read('fixtures.js'),read('app.js'),read('v1-frames.js'),read('v1-reference.js'),
+const [index, device, rawStyles, fixtures, rawAllSkills, rawApp, rawFrames, reference, rawV1, fontLicense, statusBar, tabs, postpartumHome] = await Promise.all([
+  read('cozie-view.template'),read('device-view.template'),read('styles.css'),read('fixtures.js'),read('all-skills.js'),read('app.js'),read('v1-frames.js'),read('v1-reference.js'),
   read('v1.js'),read('assets/v1/source-serif-4-OFL.txt'),read('device-air2/cozie-status-bar.js'),read('prototype-tabs.js'),read('home-postpartum.js'),
 ]);
 for (const key of rawFrames.match(assetPath) || []) resolveAsset(key);
@@ -38,26 +38,28 @@ const app = rawApp
   .replace(/src="(assets\/v1\/[\w.-]+\.png)"/g, (_, key) => 'src="' + resolveAsset(key) + '"');
 const v1 = rawV1.replace('return path;','return assetUrls[path] || path;')
   .replace('return html;','return html.replace(/assets\\/v1\\/[\\w.-]+\\.(?:svg|png|jpe?g|webp)/g, v1Asset);');
+const allSkills = rawAllSkills.replace('const asset = path => path;', 'const asset = path => assetUrls[path];');
 const runtime = "(() => {\n'use strict';\nconst assetUrls = " + JSON.stringify(assets) + ';\n' +
-  [statusBar,fixtures,app,rawFrames,reference,postpartumHome,v1].map(stripModule).join('\n') + '\n})();';
+  [statusBar,fixtures,allSkills,app,rawFrames,reference,postpartumHome,v1].map(stripModule).join('\n') + '\n})();';
 const triggerCss = (await read('device-air2/demo-triggers.css')).split('\n\n.air2-event-overlay')[0] + '\n.demo-trigger-toggle { min-width:auto; height:36px; padding:0 14px; background:#efd5df; color:#613447; font-weight:600; box-shadow:0 4px 14px rgba(81,35,58,.12); }\n.demo-trigger-panel { background:rgba(255,252,250,.97); }\n.demo-trigger-hint { margin:0 4px 12px; color:#68535d; font-size:12px; line-height:1.45; }\n.demo-trigger-action, .demo-trigger-toggle { cursor:pointer; }';
 const deviceRoot = 'device-air2/';
-const warningAssets = await Promise.all([
+const embeddedDeviceAssets = await Promise.all([
   ['pump-start-warning.svg', 'image/svg+xml'],
   ['pump-start-warning-close.svg', 'image/svg+xml'],
-  ['AeonikSoftPro-Medium.otf', 'font/otf']
+  ['AeonikSoftPro-Medium.otf', 'font/otf'],
+  ['lactation-plan-experts-mask.svg', 'image/svg+xml']
 ].map(async ([name, type]) => {
   const relativePath = './assets/' + name;
   const bytes = await fs.readFile(path.join(root, deviceRoot, relativePath));
-  if (!bytes.length) throw new Error('Empty device warning asset: ' + relativePath);
+  if (!bytes.length) throw new Error('Empty embedded device asset: ' + relativePath);
   return [relativePath, 'data:' + type + ';base64,' + bytes.toString('base64')];
 }));
-const inlineWarningAssets = source => warningAssets.reduce(
+const inlineDeviceAssets = source => embeddedDeviceAssets.reduce(
   (markup, [relativePath, data]) => markup.replaceAll(relativePath, data), source
 );
 const deviceUrls = markup => [...markup.matchAll(/(?:href|src)="\.\/([^"?]+)[^"]*"/g)].map(match => match[1]);
 async function deviceCss(file) {
-  const css = inlineWarningAssets(await read(deviceRoot + file));
+  const css = inlineDeviceAssets(await read(deviceRoot + file));
   const includes = [...css.matchAll(/@import\s+url\(['"]?\.\/([^?'")]+)[^)]*\);/g)];
   const imported = await Promise.all(includes.map(match => deviceCss(match[1])));
   return css.replace(/url\(\s*(['"]?)(\.\/)?(?=assets\/)/g, '$&' + deviceRoot)
@@ -68,7 +70,7 @@ const deviceStyles = (await Promise.all(deviceUrls(device).filter(file => file.e
 const deviceScripts = (await Promise.all(deviceUrls(device)
   .filter(file => file.endsWith('.js') && file !== 'cozie-status-bar.js')
   .map(file => read(deviceRoot + file))))
-  .map(source => inlineWarningAssets(source)
+  .map(source => inlineDeviceAssets(source)
     .replace(/(?<![\w/])\.\/assets\//g, './device-air2/assets/')
     .replace(/\bdocument\.(body|head|documentElement|querySelectorAll|querySelector|getElementById|addEventListener|dispatchEvent)\b/g, 'air2Document.$1')
     .replace(/\bwindow\.addEventListener\((['"])(click|change|keydown|keyup|pointerdown|pointerup|pointermove|pointercancel|lostpointercapture)\1/g, 'air2Document.addEventListener($1$2$1'));

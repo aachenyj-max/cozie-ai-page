@@ -1,3 +1,4 @@
+import { installAllSkillsStyles, openAllSkills } from './all-skills.js';
 import { figmaFrames } from './v1-frames.js';
 import { v1ReferenceCss } from './v1-reference.js';
 import { sourcePdfs } from './fixtures.js';
@@ -47,6 +48,7 @@ const v1Styles = document.createElement('style');
 v1Styles.textContent = v1ReferenceCss;
 v1Shadow.append(v1Styles);
 CozieStatusBar.install(v1Shadow);
+installAllSkillsStyles(v1Shadow);
 const v1Ui = document.createElement('style');
 v1Ui.textContent = `
   ${v1PostpartumStyles}
@@ -64,7 +66,7 @@ v1Ui.textContent = `
   .v1-chat-topic { position:absolute; inset:0 123px 0 67px; align-content:center; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; font-weight:600; visibility:visible; }
   .v1-chat-topic::before { content:""; display:inline-block; width:12px; height:12px; margin-right:7px; border-radius:50%; background:linear-gradient(90deg,#ffd4dc,#f29bae); vertical-align:-1px; }
   [data-sheet] .v1-chat-topic { right:122px; }
-  .v1-packing-chat .v1-progress::before { display:none; }
+  :is(.v1-packing-chat, .v1-pump-pain-turn) .v1-progress::before { display:none; }
   .v1-packing-chat [data-name="Shell/Input bar"] { height:calc(52px + var(--composer-extra, 0px)); }
   .v1-canvas[data-fullscreen-chat] > .v1-packing-chat .v1-conversation { bottom:calc(134px + var(--composer-extra, 0px)); }
   .v1-packing-chat textarea.v1-composer-entry {
@@ -81,7 +83,8 @@ v1Ui.textContent = `
     .v1-thinking-dots i { animation:v1-pulse 450ms ease-in-out infinite alternate; }
     .v1-thinking-dots i:nth-child(2) { animation-delay:90ms; }
     .v1-thinking-dots i:nth-child(3) { animation-delay:180ms; }
-    .v1-packing-chat .v1-turn:last-child .v1-user-bubble { animation:v1-send-bubble 220ms ease-out both; }
+    .v1-packing-chat .v1-turn:last-child .v1-user-bubble, .v1-pump-pain-sending .v1-user-bubble { animation:v1-send-bubble 220ms ease-out both; }
+    .v1-pump-pain-card, .v1-pump-pain-reply { animation:v1-send-bubble 220ms ease-out both; }
   }
   @keyframes v1-send-bubble { from { opacity:0; translate:0 6px; } }
   .v1-canvas[data-rabbit-toolbar] [data-name="Shell/Top bar"] { visibility:hidden; }
@@ -208,7 +211,7 @@ v1Ui.textContent = `
   .v1-skill-strip .v1-skill-menu:focus-visible { outline:2px solid var(--cozie-brand); outline-offset:-2px; }
   .v1-night-skills { right:16px; overflow-x:auto; scrollbar-width:none; }
   .v1-skill-options { display:grid; margin-bottom:8px; }
-  .v1-panel .v1-skill-options button { justify-content:flex-start; }
+  .v1-canvas[data-sheet] { --all-skills-top: 58px; }
   .v1-persistent-skills .v1-feature-guide-skill { border:1px solid white; backdrop-filter:blur(10px); letter-spacing:.28px; }
   .v1-persistent-skills .v1-feature-guide-spotlight {
     background:#fae2eb; color:#770523; border-color:#a94f68;
@@ -253,6 +256,22 @@ v1Ui.textContent = `
   .v1-guide-summary { border-radius:20px; padding-block:8px; }
   .v1-guide-summary div { min-width:0; }
   .v1-guide-summary p { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:14px; }
+  .v1-pump-pain-card h2 { font-size:18px; line-height:1.4; scroll-margin:12px; }
+  .v1-pump-pain-card h2:focus, .v1-pump-pain-reply p:focus { outline:none; }
+  .v1-pump-pain-card .v1-guide-option { width:100%; text-align:left; }
+  .v1-pump-pain-location { width:247px; max-width:100%; height:auto; border-radius:16px; }
+  .v1-pump-pain-speed { padding:16px 20px; }
+  .v1-pump-pain-speed h2 { font-family:inherit; font-size:14px; font-weight:500; }
+  .v1-pump-pain-speeds { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); background:#f4f4f4; border-radius:30px; padding:4px; }
+  .v1-pump-pain-speeds button { min-height:40px; border-radius:30px; color:#756971; cursor:pointer; }
+  .v1-pump-pain-speeds button[aria-pressed="true"] { background:white; color:#240f1b; box-shadow:0 3px 8px #240f1b12; }
+  .v1-pump-pain-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .v1-pump-pain-options button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:46px; padding:8px 14px; border:1px solid #e9e5e7; border-radius:30px; background:white; text-align:left; cursor:pointer; }
+  .v1-pump-pain-options button[aria-pressed="true"] { color:var(--cozie-brand); }
+  .v1-pump-pain-radio { width:20px; height:20px; flex:none; border:1.5px solid #d5c6cd; border-radius:50%; }
+  .v1-pump-pain-options button[aria-pressed="true"] .v1-pump-pain-radio { border:6px solid var(--cozie-brand); }
+  .v1-pump-pain-reply { display:grid; gap:10px; margin-block-start:14px; }
+  .v1-pump-pain-playback-target { outline:2px solid #b63355; outline-offset:2px; }
   .v1-suggested { padding-block:5px; gap:0; }
   .v1-suggested button { min-height:44px; display:flex; align-items:center; gap:10px; text-align:left; width:100%; cursor:pointer; }
   .v1-suggested button + button { border-top:1px solid #efeaec; }
@@ -373,10 +392,17 @@ try {
   for (const key of v1StoredKeys) if (stored[key] !== undefined) v1State[key] = stored[key];
 } catch {}
 let v1PumpSessionId = null;
+const v1V3ProConversations = new Map();
+let v1PumpPainContext = null;
+let v1PendingPainTurn;
 let v1GettingStartedEntry = false;
 let v1DeviceGuideEntry = false;
 const v1Save = () => {
   if (v1State === v1PackingState) return;
+  if (v1V3ProConversations.has(v1PumpSessionId)) {
+    v1V3ProConversations.set(v1PumpSessionId, v1State.conversation || []);
+    return;
+  }
   try {
     if (v1PumpSessionId) { localStorage.setItem('cozie-pump-chat:' + v1PumpSessionId,JSON.stringify(v1State.conversation || [])); return; }
     const stored = JSON.parse(localStorage.getItem('cozie-v1-design') || '{}');
@@ -534,10 +560,10 @@ function v1ClearResponse() {
   v1Response = null;
   v1StoppedResponse = null;
 }
-function v1Generate({ scene = v1State === v1PackingState ? 'chat-motion' : 'chat', question, steps, text, done, stopped, index }) {
+function v1Generate({ scene = v1State === v1PackingState ? 'chat-motion' : 'chat', question, steps, text, done, stopped, index, pumpPain }) {
   if (v1Response) return;
   v1StoppedResponse = null;
-  const response = { scene, question, steps, text, index, status:steps[0], partial:null, done, stopped };
+  const response = { scene, question, steps, text, index, status:steps[0], partial:null, done, stopped, pumpPain };
   v1Response = response;
   v1Go(scene);
   const update = (after, callback) => {
@@ -585,7 +611,7 @@ function v1ResponseMarkup(response) {
     pending && response.partial === null ? 'v1-progress' : '');
   if (pending && response.partial === null) {
     line.setAttribute('role','status');
-    if (v1State === v1PackingState) {
+    if (v1State === v1PackingState || response.pumpPain) {
       const dots = v1Element('span', undefined, 'v1-thinking-dots');
       dots.setAttribute('aria-hidden', 'true');
       dots.append(...Array.from({length:3}, () => v1Element('i')));
@@ -637,7 +663,8 @@ window.addEventListener('cozie-chat-motion-demo', () => {
 });
 function v1StartPackingDemo() {
   v1ClearResponse();
-  v1PackingState = undefined;
+  v1PackingState = { ...v1MainState, conversation:[], diaryReply:null, chatFocus:null,
+    chatDraft:v1ConversationTopics.work.sample, typeSample:true, workChecklist:{checked:[]} };
   v1Go('chat-motion');
 }
 
@@ -647,7 +674,7 @@ function v1ChatTopic(topbar, key) {
   const question = v1Response?.question || v1StoppedResponse?.question || latest?.question;
   const topic = question && (latest?.question === question ? latest : v1ConversationReply(question));
   const title = key === 'chat-motion' ? v1Scenes[key][2] : key === 'intro' ? 'New conversation' :
-    (topic?.checklist ? 'Work Pumping Checklist' : v1ConversationTopics[topic?.topic]?.title) ||
+    (topic?.pumpPain ? '疼痛询问' : topic?.checklist ? 'Work Pumping Checklist' : v1ConversationTopics[topic?.topic]?.title) ||
     v1State.diaryReply?.[0] || question || 'New conversation';
   const heading = v1Element('h1', title, 'v1-chat-topic');
   heading.title = title;
@@ -689,6 +716,12 @@ function v1Chat() {
     assistant.removeAttribute('data-node-id');
     assistant.querySelectorAll('[data-node-id]').forEach(node => node.removeAttribute('data-node-id'));
     article.append(v1Element('p',turn.question,'v1-user-bubble'),assistant);
+    if (turn.pumpPain) {
+      article.classList.add('v1-pump-pain-turn');
+      article.append(...(response?.index === index ? v1ResponseMarkup(response) : v1PumpPainMarkup(turn.pumpPain, index, assistant)));
+      content.append(article);
+      return;
+    }
     const topic = v1ConversationTopics[turn.topic];
     const active = turn.followUp && (!turn.followUp.submitted || turn.followUp.edit);
     if (turn.followUp) {
@@ -712,6 +745,7 @@ function v1Chat() {
   });
   if (response && response.index === undefined) {
     const article = v1Element('article',undefined,'v1-turn');
+    if (response.pumpPain) article.classList.add('v1-pump-pain-turn','v1-pump-pain-sending');
     const assistant = mark.cloneNode(true);
     assistant.removeAttribute('data-node-id');
     assistant.querySelectorAll('[data-node-id]').forEach(node => node.removeAttribute('data-node-id'));
@@ -794,6 +828,171 @@ function v1ConversationButton(label, onClick, className) {
   button.type = 'button';
   button.onclick = onClick;
   return button;
+}
+
+const v1PumpPainPrompt = 'What should I do if using a breast pump hurts?';
+const v1PumpPainIntro = 'Pumping should not hurt. If you feel pain, let’s work together to find the cause and help you feel more comfortable：';
+const v1PumpPainAdvice = 'Based on the information you provided, the pain may be caused by an unsuitable speed setting. Try adjusting the speed to find a level that feels comfortable for you：';
+let v1PumpPainPlayback = 0;
+let v1PumpPainAutoSend;
+
+function v1StopPumpPainPlayback() {
+  v1PumpPainPlayback++;
+  v1Canvas.querySelector('.v1-pump-pain-playback-target')?.classList.remove('v1-pump-pain-playback-target');
+}
+
+async function v1PlayPumpPain(flow, index, playback) {
+  const turn = `.v1-turn:has(.v1-pump-pain-card[data-followup="${index}"])`;
+  const speed = flow.startSpeed === 2 ? 1 : 2;
+  const stages = [
+    ['input[value="NO"]', 900],
+    ['.v1-guide-actions .primary', 650],
+    ['input[value="A：Nipple tip"]', 1600],
+    ['input[value="A single brief episode of pain"]', 1400],
+    ['input[value="Just right"]', 1400],
+    [`.v1-pump-pain-speeds button:nth-child(${speed})`, 1700],
+    ['.v1-pump-pain-options button:first-child', 1500],
+  ];
+  const isPlaying = () => playback === v1PumpPainPlayback && v1PumpPainContext?.id === flow.id &&
+    v1State.conversation?.[index]?.pumpPain === flow && v1State.scene === 'chat';
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  for (const [selector, pause] of stages) {
+    while (isPlaying() && v1Response?.index === index) await wait(100);
+    await wait(pause);
+    if (!isPlaying()) return;
+    const control = v1Canvas.querySelector(`${turn} ${selector}`);
+    if (!control || control.disabled) return;
+    const target = control.closest('label') || control;
+    target.scrollIntoView({block:'nearest'});
+    target.classList.add('v1-pump-pain-playback-target');
+    await wait(300);
+    target.classList.remove('v1-pump-pain-playback-target');
+    if (!isPlaying() || !control.isConnected) return;
+    control.click();
+  }
+}
+
+function v1PumpPainLevel(levels) {
+  return levels[0] === levels[1] ? String(levels[0]) : levels.join(' / ');
+}
+
+function v1PumpPainMarkup(flow, index, mark) {
+  const active = v1PumpPainContext?.id === flow.id && !flow.confirmed;
+  const refresh = (focus = 'heading') => {
+    v1Save();
+    v1State.chatFocus = {index, focus};
+    v1Render();
+  };
+  const headingId = 'v1-pump-pain-' + index;
+  const card = v1Element('section',undefined,'v1-guide-card v1-pump-pain-card');
+  card.dataset.followup = index;
+  card.setAttribute('aria-labelledby', headingId);
+  const heading = v1Element('h2');
+  heading.id = headingId;
+  heading.tabIndex = -1;
+  heading.dataset.focus = 'heading';
+  card.append(heading);
+  const questions = [
+    ['Do you feel any rubbing or friction?', ['NO','Yes']],
+    ['Where do you feel the pain?', ['A：Nipple tip','B：Base of the nipple','C：Areola']],
+    ['Select the option that best describes your pain.', ['A single brief episode of pain','Continuous pain','Repeated brief episodes of pain']],
+    [`Your suction is currently set to level ${v1PumpPainLevel(flow.levels)}. Does it feel comfortable?`, ['Too high','Just right','Too low']],
+  ];
+  if (flow.step < questions.length) {
+    const [question, options] = questions[flow.step];
+    heading.textContent = question;
+    if (flow.step === 1) {
+      const image = v1Element('img',undefined,'v1-pump-pain-location');
+      image.src = v1Asset('assets/v1/pump-pain-location.png');
+      image.alt = 'Diagram showing the nipple tip, base of the nipple, and areola';
+      image.width = 247;
+      image.height = 184;
+      card.append(image);
+    }
+    const group = v1Element('fieldset',undefined,'v1-guide-options');
+    group.setAttribute('aria-labelledby', headingId);
+    const advance = answer => {
+      flow.answers[flow.step++] = answer;
+      if (flow.step === questions.length) {
+        v1Save();
+        return v1Generate({
+          index, pumpPain:true, steps:['Thinking…','Reviewing your answers and pump settings…'],
+          text:v1PumpPainAdvice, done:() => refresh(), stopped:() => refresh(),
+        });
+      }
+      refresh();
+    };
+    for (const value of options) {
+      const label = v1Element('label',undefined,'v1-guide-option');
+      const radio = v1Element('input');
+      radio.type = 'radio';
+      radio.name = headingId;
+      radio.value = value;
+      radio.disabled = !active;
+      radio.checked = value === flow.answers[flow.step];
+      radio.onchange = () => {
+        if (flow.step > 0) return advance(value);
+        flow.answers[0] = value;
+        next.disabled = false;
+        v1Save();
+      };
+      label.append(radio,v1Element('span',value));
+      group.append(label);
+    }
+    card.append(group);
+    const next = v1ConversationButton('Next',() => advance(flow.answers[0]),'primary');
+    if (flow.step === 0 && active) {
+      next.disabled = !flow.answers[0];
+      const actions = v1Element('div',undefined,'v1-guide-actions');
+      actions.append(v1ConversationButton('Skip',() => advance(null)),next);
+      card.append(actions);
+    }
+    return [v1Element('p',v1PumpPainIntro),card];
+  }
+  heading.textContent = 'Speed';
+  card.classList.add('v1-pump-pain-speed');
+  const speeds = v1Element('div',undefined,'v1-pump-pain-speeds');
+  const selected = flow.speed ?? flow.startSpeed;
+  for (const speed of [1,2,3,4,5]) {
+    const button = v1ConversationButton(String(speed),() => {
+      flow.speed = speed;
+      flow.declined = false;
+      refresh('feedback');
+    });
+    button.setAttribute('aria-pressed', String(speed === selected));
+    button.disabled = !active || speed === selected;
+    speeds.append(button);
+  }
+  card.append(speeds);
+  const nodes = [v1Element('p',v1PumpPainAdvice),card];
+  if (!flow.speed) return nodes;
+  const feedback = v1Element('section',undefined,'v1-pump-pain-reply');
+  const question = v1Element('p','You have turn down the speed , Feel better now？');
+  question.tabIndex = -1;
+  question.dataset.focus = 'feedback';
+  feedback.dataset.followup = index;
+  const options = v1Element('div',undefined,'v1-pump-pain-options');
+  for (const yes of [true,false]) {
+    const button = v1ConversationButton(yes ? 'Yes' : 'No',() => {
+      if (!yes) { flow.declined = true; return refresh('feedback'); }
+      v1PendingPainTurn = flow;
+      window.parent.postMessage({type:'cozie-pump-pain-confirm', id:flow.id, speed:flow.speed}, location.protocol === 'file:' ? '*' : location.origin);
+    });
+    button.disabled = !active;
+    button.setAttribute('aria-pressed',String(yes ? Boolean(flow.confirmed) : Boolean(flow.declined)));
+    const radio = v1Element('span',undefined,'v1-pump-pain-radio');
+    radio.setAttribute('aria-hidden','true');
+    button.append(radio);
+    options.append(button);
+  }
+  feedback.append(mark.cloneNode(true),question,options);
+  nodes.push(feedback);
+  if (flow.confirmed) {
+    const reply = v1Element('div',undefined,'v1-pump-pain-reply');
+    reply.append(mark.cloneNode(true), v1Element('p',`Your comfortable settings are suction level ${v1PumpPainLevel(flow.levels)} and speed level ${flow.speed}. I’ve saved them for you to use next time.`));
+    nodes.push(reply);
+  }
+  return nodes;
 }
 
 function v1FollowUpCard(card,index) {
@@ -968,6 +1167,23 @@ function v1Checklist() {
 function v1Draft(text) {
   const value = text.trim();
   if (!value || v1Response) return;
+  if (v1PumpPainContext && (v1QuestionKey(value) === v1QuestionKey(v1PumpPainPrompt) ||
+      (/\bnipples?\b/i.test(value) && /\b(?:pain(?:ful)?|hurts?|hurting|sore(?:ness)?)\b/i.test(value)))) {
+    const {id, speed, levels} = v1PumpPainContext;
+    const flow = {id, levels, startSpeed:speed, step:0, answers:[]};
+    const auto = v1PumpPainAutoSend;
+    v1PumpPainAutoSend = undefined;
+    return v1Generate({
+      question:value, pumpPain:true, steps:['Thinking…','Preparing a few follow-up questions…'], text:v1PumpPainIntro,
+      done:() => {
+        if (auto) v1State.chatDraft = auto.draft;
+        v1AddConversationTurn(value,{pumpPain:flow});
+        if (auto?.playback === v1PumpPainPlayback) {
+          v1PlayPumpPain(flow,v1State.conversation.length - 1,auto.playback);
+        }
+      },
+    });
+  }
   const generate = (done, text, lookup) => v1Generate({
     question:value, text, done,
     steps:['Thinking…',lookup ? 'Checking ' + lookup + '…' : 'Preparing your reply…'],
@@ -1005,6 +1221,36 @@ function v1Draft(text) {
   const fallback = 'I can help with care records, connected devices, checkup reports, or planning a daily routine. What would you like to focus on?';
   return generate(() => v1AddConversationTurn(value,{ reply:fallback }),fallback);
 }
+function v1TypeSample(input, sample, {update, active, done}) {
+  let startedAt;
+  let frame;
+  const finish = () => {
+    cancelAnimationFrame(frame);
+    input.value = sample;
+    update();
+    done();
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    finish();
+    return;
+  }
+  input.value = '';
+  update();
+  const type = now => {
+    if (!input.isConnected || !active()) return;
+    startedAt ??= now + 180;
+    const length = Math.min(sample.length, Math.max(0, 1 + Math.floor((now - startedAt) / 32)));
+    if (length === sample.length) return finish();
+    if (length !== input.value.length) {
+      input.value = sample.slice(0,length);
+      update();
+    }
+    frame = requestAnimationFrame(type);
+  };
+  frame = requestAnimationFrame(type);
+  return finish;
+}
+
 function v1Composer() {
   const bar = v1Canvas.querySelector('[data-name="Shell/Input bar"]');
   if (!bar || v1State.scene === 'sidebar') return;
@@ -1069,31 +1315,11 @@ function v1Composer() {
   input.oninput = update;
   if (isPacking && v1State.typeSample) {
     v1State.typeSample = false;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const sample = input.value;
-      input.value = '';
-      let startedAt;
-      let frame;
-      finishTyping = () => {
-        cancelAnimationFrame(frame);
-        finishTyping = undefined;
-        input.value = sample;
-        update();
-      };
-      input.addEventListener('focus', () => finishTyping?.(), {once:true});
-      const type = now => {
-        if (!input.isConnected || location.hash !== '#v1/chat-motion') return;
-        startedAt ??= now + 180;
-        const length = Math.min(sample.length, Math.max(0, 1 + Math.floor((now - startedAt) / 32)));
-        if (length === sample.length) return finishTyping();
-        if (length !== input.value.length) {
-          input.value = sample.slice(0, length);
-          update();
-        }
-        frame = requestAnimationFrame(type);
-      };
-      frame = requestAnimationFrame(type);
-    }
+    finishTyping = v1TypeSample(input,input.value,{
+      update, active:() => location.hash === '#v1/chat-motion',
+      done:() => { finishTyping = undefined; },
+    });
+    input.addEventListener('focus', () => finishTyping?.(), {once:true});
   }
   update();
   if (!inChat) return;
@@ -2253,17 +2479,15 @@ function v1Night(scene) {
   const skillStrip = [...v1Canvas.querySelectorAll('p')]
     .find(node => node.textContent.trim() === 'Lactation Plan')?.parentElement.parentElement.parentElement;
   if (skillStrip) {
-    const skills = [];
     for (const chip of skillStrip.children) {
       const label = chip.textContent.trim();
       const route = v1QuickActionRoutes[label];
       if (!route) continue;
       const open = () => v1Go(route);
       v1Clickable(chip,label,open);
-      skills.push([label,open]);
     }
     skillStrip.classList.add('v1-night-skills');
-    v1PrependSkillMenu(skillStrip,skills);
+    v1PrependSkillMenu(skillStrip, () => v1Go('night-pump'));
   }
   const target = [...v1Canvas.querySelectorAll('p')].find(p => /^Chat (with|about)/.test(p.textContent.trim()));
   if (target) v1Clickable(target,'Chat with Cozie',() => v1Legacy('chat'));
@@ -2282,33 +2506,43 @@ function v1OpenSkill(label) {
   };
   if (replies[label]) v1AddConversationTurn(label, {reply:replies[label]});
 }
-function v1PrependSkillMenu(strip, skills) {
+let v1CloseSkills;
+function v1PrependSkillMenu(strip, openLactation = () => v1OpenSkill('Lactation Plan')) {
+  const setPanel = open => {
+    if (v1InSheet) window.parent.postMessage({type:'cozie-sheet-skills', open},
+      location.protocol === 'file:' ? '*' : location.origin);
+  };
   const button = v1ConversationButton(undefined, () => {
-    const options = v1Buttons(skills.map(([label, open]) => [label, () => {
-      dismiss();
-      open();
-    }]));
-    options.className = 'v1-skill-options';
-    const panel = v1Dialog('Cozie skills',options);
-    const page = strip.closest('.v1-canvas').firstElementChild;
-    page.inert = true;
-    const dismiss = () => {
-      panel.remove();
-      page.inert = false;
-      button.focus();
-    };
-    panel.querySelector('.close').onclick = dismiss;
-    panel.onclick = event => { if (event.target === panel) dismiss(); };
-    panel.onkeydown = event => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        dismiss();
-      }
-    };
+    v1CloseSkills = openAllSkills({
+      host: v1Canvas,
+      background: v1Canvas.firstElementChild,
+      opener: button,
+      select: (key, label) => {
+        if (key === 'lactation') return openLactation();
+        if (v1InSheet && ['setup','feature'].includes(key)) {
+          const message = key === 'setup' ? 'cozie-open-device-quick-guide' : 'cozie-open-getting-started-guide';
+          return window.parent.postMessage(message, location.protocol === 'file:' ? '*' : location.origin);
+        }
+        if (v1Response) return;
+        const record = { pumping:'pumping session', feeding:'feeding', diaper:'diaper change' }[key];
+        if (record) return v1AddConversationTurn(label, {reply:'What would you like to record about this ' + record + '?'});
+        const input = v1Canvas.querySelector('.v1-composer-entry');
+        if (!input) return v1Legacy('chat', label);
+        input.value = [input.value,label].filter(Boolean).join(' ');
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+        input.focus();
+      },
+      onClose: () => {
+        v1CloseSkills = undefined;
+        setPanel(false);
+      },
+    });
+    setPanel(true);
   }, 'v1-skill-menu');
   button.dataset.nodeId = '14:14699';
   button.setAttribute('aria-label','Browse skills');
   button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-expanded','false');
   const icon = v1Element('img');
   icon.src = v1Asset('assets/cozie-skill-menu.png');
   icon.alt = '';
@@ -2327,7 +2561,6 @@ function v1PersistentSkills() {
     ? ['Feature guide','assets/quick-feature-guide.png']
     : v1DeviceGuideEntry ? ['Quick start guide','assets/quick-start-guide.png'] : ['Lactation Plan','assets/v1/quick-lactation.svg'];
   const skills = [firstSkill, ['BB Sleep Forecast','assets/v1/quick-sleep.svg'], ['Smart Log','assets/v1/quick-log.svg']];
-  const menuSkills = [];
   for (const [label, icon] of skills) {
     const isFeatureGuide = label === 'Feature guide';
     const isQuickStartGuide = label === 'Quick start guide';
@@ -2340,7 +2573,6 @@ function v1PersistentSkills() {
       window.parent.postMessage('cozie-open-getting-started-guide', location.protocol === 'file:' ? '*' : location.origin);
     };
     const button = v1ConversationButton(undefined,open);
-    menuSkills.push([label,open]);
     if (isFeatureGuide) {
       button.classList.add('v1-feature-guide-skill');
       if (v1InReportDemo) button.classList.add('v1-feature-guide-spotlight');
@@ -2354,7 +2586,7 @@ function v1PersistentSkills() {
     button.append(image,document.createTextNode(label));
     strip.append(button);
   }
-  v1PrependSkillMenu(strip,menuSkills);
+  v1PrependSkillMenu(strip);
   bar.append(strip);
 }
 function v1AnswerQuickActions() {
@@ -2545,14 +2777,16 @@ function v1SlideChatOver(previousPage, previousBounds, previousSize) {
   slide.oncancel = finish;
 }
 function v1Render(hash = location.hash === '#device' ? '#v1/nudge' : location.hash) {
+  v1CloseSkills?.({restoreFocus:false});
   const [namespace, screen] = hash.slice(1).split('/');
   if (namespace === 'v1' && screen === 'chat-motion') {
     if (!v1PackingState) {
-      v1PackingState = { ...v1MainState, conversation:[], diaryReply:null, chatFocus:null,
-        chatDraft:v1ConversationTopics.work.sample, typeSample:true, workChecklist:{checked:[]} };
+      history.replaceState(null,'','#v1/nudge');
+      return v1Render();
     }
     v1State = v1PackingState;
   } else {
+    if (v1State === v1PackingState) v1PackingState = undefined;
     v1State = v1MainState;
   }
   if ((namespace === 'legacy' && [undefined,'community','me'].includes(screen)) ||
@@ -2664,6 +2898,7 @@ window.addEventListener('hashchange', event => {
   if (location.hash === '#device') {
     if (v1State === v1PackingState) {
       v1ClearResponse();
+      v1PackingState = undefined;
       v1State = v1MainState;
     }
     return;
@@ -2717,6 +2952,14 @@ function v1OpenPumpAlert(alert) {
   if (v1Response) return v1Go('chat');
   v1Generate({question, index, steps:['Thinking…','Checking your pump alert…'], text:reply, done:v1Render});
 }
+function v1ShowLactationPlanChat() {
+  v1Go('chat');
+  window.parent.postMessage('cozie-lactation-plan-ready', location.protocol === 'file:' ? '*' : location.origin);
+}
+if (v1InSheet) {
+  v1Canvas.addEventListener('pointerdown', v1StopPumpPainPlayback, true);
+  v1Canvas.addEventListener('keydown', v1StopPumpPainPlayback, true);
+}
 if (v1InSheet) window.addEventListener('message', event => {
   const parentOrigin = location.protocol === 'file:' ? 'null' : location.origin;
   if (event.source !== window.parent || event.origin !== parentOrigin) return;
@@ -2739,31 +2982,80 @@ if (v1InSheet) window.addEventListener('message', event => {
     }
     return;
   }
+  if (event.data === 'cozie-sheet-dismiss-skills') return v1CloseSkills?.({restoreFocus:false});
   if (event.data?.type === 'cozie-sheet-toolbar') {
     v1Canvas.toggleAttribute('data-rabbit-toolbar', event.data.compact === true);
     return;
   }
   if (event.data?.type === 'cozie-pump-session') {
+    v1StopPumpPainPlayback();
     v1Canvas.toggleAttribute('data-rabbit-toolbar', event.data.rabbitToolbar === true);
+    v1PumpPainContext = event.data.pumpPain || null;
     const id = event.data.id;
+    if (v1PumpPainContext && !v1V3ProConversations.has(id)) {
+      v1V3ProConversations.set(id,id === v1PumpSessionId ? v1State.conversation || [] : []);
+    }
     const wasGuideEntry = v1GettingStartedEntry;
     const wasDeviceGuideEntry = v1DeviceGuideEntry;
     v1GettingStartedEntry = event.data.guideEntry === 'pump';
     v1DeviceGuideEntry = event.data.guideEntry === 'device';
     if (id === v1PumpSessionId) {
-      if (v1GettingStartedEntry) v1Go('intro');
+      if (event.data.lactationPlan === true) v1ShowLactationPlanChat();
+      else if (v1GettingStartedEntry) v1Go('intro');
       else if (wasGuideEntry || v1DeviceGuideEntry || wasDeviceGuideEntry) v1Render();
       return;
     }
     if (id !== null && (typeof id !== 'string' || !id)) return;
     v1ClearResponse();
     v1PumpSessionId = id;
-    try { v1State.conversation = id ? JSON.parse(localStorage.getItem('cozie-pump-chat:' + id) || '[]') : (JSON.parse(localStorage.getItem('cozie-v1-design') || '{}').conversation || []); }
+    try { v1State.conversation = v1V3ProConversations.get(id) ?? (id ? JSON.parse(localStorage.getItem('cozie-pump-chat:' + id) || '[]') : (JSON.parse(localStorage.getItem('cozie-v1-design') || '{}').conversation || [])); }
     catch { v1State.conversation = []; }
     v1State.chatDraft = ''; v1State.diaryReply = null;
-    v1Go(v1GettingStartedEntry ? 'intro' : 'chat');
+    if (event.data.lactationPlan === true) v1ShowLactationPlanChat();
+    else v1Go(v1GettingStartedEntry ? 'intro' : 'chat');
     return;
   }
+  if (event.data?.type === 'cozie-pump-pain-demo') {
+    if (v1PumpPainContext?.id !== event.data.id) return;
+    v1CloseSkills?.({restoreFocus:false});
+    v1ClearResponse();
+    const draft = v1State.chatDraft;
+    const playback = ++v1PumpPainPlayback;
+    v1Go('chat');
+    const input = v1Canvas.querySelector('.v1-composer-entry');
+    const active = () => playback === v1PumpPainPlayback && v1PumpPainContext?.id === event.data.id;
+    v1TypeSample(input,v1PumpPainPrompt,{
+      update:() => input.dispatchEvent(new Event('input')),
+      active,
+      done:() => setTimeout(() => {
+        if (!input.isConnected || !active()) return;
+        v1PumpPainAutoSend = {draft, playback};
+        v1Canvas.querySelector('.v1-send').click();
+      },260),
+    });
+    return;
+  }
+  if (event.data === 'cozie-stop-pump-pain-demo') {
+    v1StopPumpPainPlayback();
+    if (v1Response?.pumpPain || v1StoppedResponse?.pumpPain) {
+      v1ClearResponse();
+      v1Render();
+    }
+    return;
+  }
+  if (event.data?.type === 'cozie-pump-pain-applied') {
+    const flow = v1PendingPainTurn;
+    if (!flow || flow.id !== event.data.id || flow.speed !== event.data.speed) return;
+    v1PendingPainTurn = undefined;
+    flow.confirmed = true;
+    flow.declined = false;
+    flow.levels = event.data.levels;
+    if (v1PumpPainContext?.id === flow.id) v1PumpPainContext.speed = flow.speed;
+    v1Save();
+    v1Render();
+    return;
+  }
+  if (event.data === 'cozie-lactation-plan-start') return v1OpenSkill('Lactation Plan');
   if (event.data?.type === 'cozie-pump-alert') return v1OpenPumpAlert(event.data.alert);
   if (event.data !== 'cozie-sheet-focus-last') return;
   const root = v1Host.hidden ? document : v1Canvas;

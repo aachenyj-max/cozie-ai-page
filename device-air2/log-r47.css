@@ -248,3 +248,21 @@
   clip-path:inset(50%);
   white-space:nowrap;
 }
+.r47-voice-toast {
+  position:absolute;
+  z-index:5;
+  bottom:52px;
+  left:50%;
+  translate:-50% 0;
+  width:max-content;
+  max-width:calc(100% - 16px);
+  box-sizing:border-box;
+  padding:13px 17px;
+  border:1px solid #35353b80;
+  border-radius:10px;
+  background:#35353be6;
+  box-shadow:0 8px 40px #0000001f;
+  color:#fff;
+  font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro",sans-serif;
+  pointer-events:none;
+}

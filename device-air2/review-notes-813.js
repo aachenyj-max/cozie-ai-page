@@ -46,14 +46,14 @@
   };
 
   var FULL_OZ = 6.09;
-  function air2CaptureSession(left, right) {
+  function air2CaptureSession(left, right, recordedAt = Date.now()) {
     state.lastSessionL = Math.max(0, Number(left) || 0);
     state.lastSessionR = Math.max(0, Number(right) || 0);
     state.lastSessionTotal = air2Round(state.lastSessionL + state.lastSessionR);
     if (!Array.isArray(state.air2SessionHistory)) state.air2SessionHistory = [];
     var id = state.air2ActiveSessionId || ('session-' + Date.now());
     var existing = state.air2SessionHistory.find(function (item) { return item.id === id; });
-    var record = { id: id, left: state.lastSessionL, right: state.lastSessionR, total: state.lastSessionTotal, recordedAt: existing?.recordedAt ?? Date.now(), model: window.Air2PumpModels.current().name };
+    var record = { id: id, left: state.lastSessionL, right: state.lastSessionR, total: state.lastSessionTotal, recordedAt: existing?.recordedAt ?? recordedAt, model: window.Air2PumpModels.current().name };
     if (existing) Object.assign(existing, record);
     else state.air2SessionHistory.push(record);
     state.air2ActiveSessionId = id;
@@ -280,6 +280,7 @@
   const sampleVolumes = [6.8, 8.2, 9];
   const sampleMinutesAgo = [360, 225, 165];
   const clockLabel = new Intl.DateTimeFormat('en-GB', {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+  const nextSessionLabel = new Intl.DateTimeFormat('en-US', {hour:'numeric', minute:'2-digit', hour12:true});
   const dayLabel = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric'});
   const localDay = date => new Date(date).toDateString();
 
@@ -485,16 +486,28 @@
     const upcoming = Array.from({length:Math.max(2,5-today.length)}, (_,i) => now + (75+i*60)*60000);
     const minutesAgo = Math.max(0, Math.floor((now - records.at(-1).recordedAt) / 60000));
     const age = minutesAgo < 1 ? 'Just now' : (minutesAgo >= 60 ? Math.floor(minutesAgo/60) + '<em>h</em> ' : '') + minutesAgo%60 + '<em>m ago</em>';
-    const bars = today.map(({total,recordedAt}) => `<div class="r2-session done r53-real-session" aria-label="${clockLabel.format(recordedAt)}, ${total.toFixed(1)} ounces">
-      <small>${total.toFixed(1)}</small><i style="height:${total ? Math.max(4,Math.min(110,total/30*110)) : 0}px"></i><span>${clockLabel.format(recordedAt)}</span></div>`).join('');
-    const plans = upcoming.map((date,i) => `<div class="r2-session r53-planned-session" aria-label="Sample planned session at ${clockLabel.format(date)}">
-      <small>${i === 0 ? 'Next' : 'Planned'}</small><span>${clockLabel.format(date)}</span></div>`).join('');
+    const nextSession = nextSessionLabel.formatToParts(upcoming[0]).map(({type, value}) =>
+      type === 'dayPeriod' ? `<em>${value}</em>` : value).join('');
+    const disabled = state.running ? ' disabled' : '';
+    const bars = today.map(({total,recordedAt}, index) => {
+      const time = clockLabel.format(recordedAt);
+      if (isSample && index === 1) {
+        return `<div class="r2-session r53-planned-session">
+          <button type="button" data-r55-add-milk data-session-time="${recordedAt}" aria-label="Log pumping amount for ${time}"${disabled}><img src="./assets/lactation-session-edit.svg" alt=""></button>
+          <span>${time}</span></div>`;
+      }
+      const amount = Number(total.toFixed(1));
+      return `<div class="r2-session done r53-real-session" aria-label="${time}, ${amount} ounces">
+        <small>${amount}</small><i style="height:${total ? Math.max(4,Math.min(110,total/30*110)) : 0}px"></i><span>${time}</span></div>`;
+    }).join('');
+    const plans = upcoming.map(date => `<div class="r2-session r53-planned-session" aria-label="Sample planned session at ${clockLabel.format(date)}">
+      <span>${clockLabel.format(date)}</span></div>`).join('');
     const initialScroll = today.length > 5 ? ' data-r2-scroll="latest"' : '';
     return `<div class="r2-lactation-summary r53-lactation-summary">
-      <span><small>Last Pump</small><b>${age}</b></span><span><small>Next session</small><b>${clockLabel.format(upcoming[0])}</b></span><span><small>Sessions</small><b>${today.length}</b></span>
-    </div><div class="r2-session-chart"><div class="r2-session-scroll r53-real-sessions"${initialScroll}>
-      ${bars}${plans}<button type="button" class="r55-add-session" data-r55-add-milk aria-label="Log pumping amount"${state.running ? ' disabled' : ''}><img src="${r2Asset('lactation-add-session.svg')}" alt=""></button>
-    </div><div class="r2-session-y"><span>OZ</span><span>30</span><span>20</span><span>10</span><span>0</span></div></div>
+      <span><small>Last Pump</small><b>${age}</b></span><span><small>Next session</small><b>${nextSession}</b></span><span><small>Sessions</small><b>${today.length}</b></span>
+    </div><div class="r2-session-chart"><div class="r2-session-scroll r53-real-sessions"${initialScroll} tabindex="0" role="region" aria-label="Pumping sessions">
+      ${bars}${plans}<button type="button" class="r55-add-session" data-r55-add-milk aria-label="Log pumping amount"${disabled}><img src="./assets/lactation-session-add.svg" alt=""></button>
+    </div><img class="r53-session-fade" src="./assets/lactation-session-fade.png" alt=""><div class="r2-session-y"><span>OZ</span><span>30</span><span>20</span><span>10</span><span>0</span></div></div>
     <p class="r53-home-data-note">${isSample ? 'Sample sessions and schedule' : 'Today’s sessions · Sample schedule'}</p>`;
   };
 
@@ -665,6 +678,7 @@
     if (!add || state.running) return;
     event.preventDefault();
     state.logOriginPage = state.page;
+    state.logSessionTime = Number(add.dataset.sessionTime) || undefined;
     state.air2SessionEnded = true;
     state.running = false;
     state.paused = false;
@@ -684,13 +698,15 @@
     var saved = target.getAttribute('data-v4') === 'save';
     state.page = state.logOriginPage;
     state.logOriginPage = null;
+    const recordedAt = state.logSessionTime;
+    state.logSessionTime = undefined;
     state.modal = null;
     state.running = false;
     state.paused = false;
     if (saved) {
       const previousId = state.air2ActiveSessionId;
       state.air2ActiveSessionId = 'manual-' + Date.now();
-      air2CaptureSession(state.milkL, state.milkR);
+      air2CaptureSession(state.milkL, state.milkR, recordedAt);
       state.air2SessionHistory.at(-1).duration = Number(target.closest('.v4-log')?.querySelector('[data-session-log-duration]')?.value) || undefined;
       state.air2ActiveSessionId = previousId;
       state.hasLogged = true;

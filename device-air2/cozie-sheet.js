@@ -22,6 +22,36 @@
   const closeIcon = close.querySelector('img');
   const grip = layer.querySelector('.cozie-sheet-grip');
   const frame = layer.querySelector('iframe');
+  const planConsent = document.createElement('div');
+  planConsent.className = 'cozie-plan-consent';
+  planConsent.hidden = true;
+  planConsent.innerHTML = `
+    <div class="cozie-plan-heading" aria-hidden="true">
+      <span><img src="./assets/lactation-consent-back.svg" alt=""></span>
+      <p><img src="./assets/lactation-consent-sparkle.svg" alt="">AI Lactation Plan</p>
+    </div>
+    <section class="cozie-plan-panel" role="dialog" aria-modal="true" aria-labelledby="cozie-plan-title">
+      <button class="cozie-plan-close" type="button" aria-label="Close lactation plan introduction"><img src="./assets/cozie-sheet-close.svg" alt=""></button>
+      <div class="cozie-plan-portraits" aria-hidden="true">
+        <span><img src="./assets/lactation-consent-expert-1.png" alt="" loading="lazy"></span>
+        <span><img src="./assets/lactation-consent-expert-2.png" alt="" loading="lazy"></span>
+        <span><img src="./assets/lactation-consent-expert-3.png" alt="" loading="lazy"></span>
+      </div>
+      <h2 id="cozie-plan-title">Get a lactation plan tailored to your pumping routine and goals.</h2>
+      <p class="cozie-plan-time">Takes about 30 seconds</p>
+      <div class="cozie-plan-benefits">
+        <h3>What you’ll get</h3>
+        <p><img src="./assets/lactation-consent-message.svg" alt="">Personalized plan and guidance by 3 verified IBCLCs</p>
+        <p><img src="./assets/lactation-consent-heart.svg" alt="">Consistent rhythm to reduce clogged duct risk</p>
+      </div>
+      <footer class="cozie-plan-actions">
+        <p>By tapping “Get Started”, you consent to Momcozy processing your health-related responses to create and personalize your plan, as described in our <a href="https://momcozy.com/pages/privacy-security" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
+        <button type="button" class="cozie-plan-start">Get Started</button>
+      </footer>
+    </section>`;
+  layer.append(planConsent);
+  const planClose = planConsent.querySelector('.cozie-plan-close');
+  const planStart = planConsent.querySelector('.cozie-plan-start');
   const frameUrl = new URL(location.href);
   if (frameUrl.searchParams.get('cozie') === 'report-demo') frameUrl.searchParams.set('reportDemo', '1');
   frameUrl.searchParams.set('cozie', 'sheet');
@@ -36,7 +66,27 @@
   let frameReady = false;
   let pendingSession;
   let pendingGuideEntry = '';
+  let pendingLactationPlan = false;
   let hasPendingSession = false;
+  let painSession = null;
+  let returnToControlTimer;
+
+  function v3ProPainSession() {
+    if (state.selectedPumpId !== 'v3-pro' || state.page !== 'control' || state.modal || state.air2Offline || state.endingPending) return null;
+    return state.running ? state.air2ActiveSessionId || null : 'v3-pro-control-preview';
+  }
+
+  window.startV3ProPainInquiry = () => {
+    if (layer.inert || !layer.hasAttribute('data-pump-pain-trigger') || !painSession || painSession !== v3ProPainSession()) return false;
+    frame.contentWindow.postMessage({type:'cozie-pump-pain-demo', id:painSession}, frameOrigin);
+    return true;
+  };
+
+  function showPainTrigger(available) {
+    if (layer.hasAttribute('data-pump-pain-trigger') === available) return;
+    layer.toggleAttribute('data-pump-pain-trigger', available);
+    window.dispatchEvent(new Event('cozie-pump-pain-trigger-availability'));
+  }
 
   frame.addEventListener('load', () => {
     frameReady = true;
@@ -47,8 +97,11 @@
   function sendSession() {
     if (!frameReady || !hasPendingSession || layer.inert) return;
     frame.contentWindow.postMessage({
-      type:'cozie-pump-session', id:pendingSession, guideEntry:pendingGuideEntry, rabbitToolbar:sheet.classList.contains('cozie-rabbit-sheet')
+      type:'cozie-pump-session', id:pendingSession, guideEntry:pendingGuideEntry,
+      lactationPlan:pendingLactationPlan, rabbitToolbar:sheet.classList.contains('cozie-rabbit-sheet'),
+      pumpPain:painSession ? {id:painSession, speed:state.speed, levels:[state.levelL, state.levelR]} : null
     }, frameOrigin);
+    showPainTrigger(Boolean(painSession));
     pendingSession = null;
     hasPendingSession = false;
   }
@@ -64,7 +117,8 @@
     if (layer.classList.contains('is-open')) return;
     opener = button;
     const rabbitToolbar = button.matches('.cozie-control-entry, [data-cozie-guide-notice]');
-    setSheetLayout(fullscreen, rabbitToolbar);
+    pendingLactationPlan = button.hasAttribute('data-cozie-lactation-plan');
+    setSheetLayout(fullscreen || pendingLactationPlan, rabbitToolbar);
     background = [...shell.children, ...document.querySelectorAll('.cozie-scenarios, .demo-trigger-root')]
       .filter(element => element !== layer && !element.inert);
     for (const element of background) element.inert = true;
@@ -75,6 +129,8 @@
     else close.focus({ preventScroll: true });
     pendingSession = button.classList.contains('cozie-control-entry') && state.running ? (state.air2ActiveSessionId || null) : null;
     pendingGuideEntry = button.dataset.cozieGuideNotice || '';
+    painSession = button.classList.contains('cozie-control-entry') && !pendingGuideEntry ? v3ProPainSession() : null;
+    if (painSession) pendingSession = painSession;
     sheet.classList.toggle('cozie-device-guide-sheet', pendingGuideEntry === 'device');
     hasPendingSession = true;
     if (pendingGuideEntry === 'device') window.PumpBeginnerGuide.finishSkipNotice(state.controlNotice);
@@ -87,13 +143,45 @@
 
   function closeSheet() {
     if (!layer.classList.contains('is-open')) return;
+    clearTimeout(returnToControlTimer);
+    returnToControlTimer = undefined;
+    if (painSession) frame.contentWindow.postMessage('cozie-stop-pump-pain-demo', frameOrigin);
+    painSession = null;
+    showPainTrigger(false);
     layer.classList.remove('is-open');
     shell.classList.remove('cozie-sheet-open');
+    if (sheet.classList.contains('cozie-sheet-skills-open')) {
+      sheet.classList.remove('cozie-sheet-skills-open');
+      frame.contentWindow.postMessage('cozie-sheet-dismiss-skills', frameOrigin);
+    }
     layer.inert = true;
+    pendingLactationPlan = false;
+    planConsent.hidden = true;
+    sheet.inert = false;
     for (const element of background) element.inert = false;
     const target = opener.isConnected ? opener : demo.querySelector('[data-cozie-sheet]');
     target?.focus({ preventScroll: true });
   }
+
+  function dismissPlanConsent() {
+    planConsent.hidden = true;
+    sheet.inert = false;
+    close.focus({preventScroll:true});
+  }
+
+  function focusPlanConsent() {
+    if (!planConsent.hidden && !planConsent.contains(planConsent.ownerDocument.activeElement)) {
+      planClose.focus({preventScroll:true});
+    }
+  }
+
+  planConsent.querySelector('.cozie-plan-panel').addEventListener('animationend', focusPlanConsent);
+  planClose.addEventListener('click', dismissPlanConsent);
+  planStart.addEventListener('click', () => {
+    dismissPlanConsent();
+    frame.focus({preventScroll:true});
+    frame.contentWindow.postMessage('cozie-lactation-plan-start', frameOrigin);
+  });
 
   demo.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -132,11 +220,27 @@
   close.addEventListener('click', closeSheet);
   scrim.addEventListener('click', closeSheet);
   layer.querySelector('.cozie-sheet-focus-end').addEventListener('focus', () => {
-    if (sheet.classList.contains('cozie-sheet-history-open')) frame.focus();
+    if (sheet.matches('.cozie-sheet-history-open, .cozie-sheet-skills-open')) frame.focus();
     else (expand.hidden ? close : expand).focus();
   });
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeSheet();
+    if (!planConsent.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissPlanConsent();
+      }
+      if (event.key === 'Tab' && document.activeElement === (event.shiftKey ? planClose : planStart)) {
+        event.preventDefault();
+        (event.shiftKey ? planStart : planClose).focus();
+      }
+      return;
+    }
+    if (event.key === 'Escape' && !layer.inert) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSheet();
+    }
     if (event.key === 'Tab' && event.shiftKey && document.activeElement === (expand.hidden ? close : expand)) {
       event.preventDefault();
       frame.contentWindow.focus();
@@ -144,15 +248,35 @@
     }
   });
   window.addEventListener('message', event => {
-    if (event.source !== frame.contentWindow) return;
+    if (event.source !== frame.contentWindow || event.origin !== (frameOrigin === '*' ? 'null' : frameOrigin)) return;
+    if (event.data?.type === 'cozie-pump-pain-confirm') {
+      const {id, speed} = event.data;
+      if (layer.inert || returnToControlTimer || !painSession || id !== painSession || id !== v3ProPainSession() ||
+          !Number.isInteger(speed) || speed < 1 || speed > 5) return;
+      state.speed = speed;
+      showPainTrigger(false);
+      v4View();
+      frame.contentWindow.postMessage({type:'cozie-pump-pain-applied', id, speed, levels:[state.levelL, state.levelR]}, frameOrigin);
+      returnToControlTimer = setTimeout(closeSheet, 2600);
+      return;
+    }
+    if (event.data === 'cozie-lactation-plan-ready' && pendingLactationPlan && !layer.inert) {
+      pendingLactationPlan = false;
+      sheet.inert = true;
+      planConsent.hidden = false;
+      requestAnimationFrame(focusPlanConsent);
+    }
     if (event.data === 'cozie-sheet-close') closeSheet();
-    if (event.data === 'cozie-open-getting-started-guide' && pendingGuideEntry === 'pump' && !layer.inert) {
+    if (event.data === 'cozie-open-getting-started-guide' && !layer.inert) {
       closeSheet();
       window.PumpBeginnerGuide.start({remindOnSkip:false});
     }
-    if (event.data === 'cozie-open-device-quick-guide' && pendingGuideEntry === 'device' && !layer.inert) {
+    if (event.data === 'cozie-open-device-quick-guide' && !layer.inert) {
       closeSheet();
       window.dispatchEvent(new Event('device-assistant-open-quick-guide'));
+    }
+    if (event.data?.type === 'cozie-sheet-skills') {
+      sheet.classList.toggle('cozie-sheet-skills-open', event.data.open === true && !layer.inert);
     }
     if (event.data?.type === 'cozie-sheet-history') {
       sheet.classList.toggle('cozie-sheet-history-open', event.data.open === true);

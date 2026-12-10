@@ -52,8 +52,10 @@
   }
 
   var triggers = [
+    ['device-discovery','自发现弹窗',false,'connection'],
     ['fit-ok','Wearing OK',true,'fit'],
     ['minor-leak','Minor leak',false,'fit'],
+    ['pump-pain','疼痛询问',false,'cozie'],
     ['start-low-battery','低电量提示',false,'start'],
     ['start-over-30-minutes','吸乳超过 30 分钟',false,'start']
   ];
@@ -206,8 +208,13 @@
   }
   function fitOk(){ var s=st(); if(!s) return false; if(s.modal==='fit'){ clearFit(); s.fitAdjust=false; s.fitStage=3; paint(); fitTimers.push(setTimeout(function(){s.fitStage=4;paint();},650)); fitTimers.push(setTimeout(function(){s.fitStage=5;paint();},1300)); fitTimers.push(setTimeout(function(){s.fitStage=6;paint();},1900)); fitTimers.push(setTimeout(function(){beginSession(s);paint();},2500)); return true; } if(s.paused&&(s.severeLeak||s.leakAdjusting)){ s.severeLeak=false; s.leakAdjusting=false; s.leakSide=null; s.paused=false; s.air2LastPhysicsAt=Date.now(); s.controlNotice=null; paint(); setTimeout(function(){ var c=st(); if(!c) return; c.controlNotice={kind:'leak',phase:'recovered',text:'Suction pressure normal',id:Date.now()}; paint(); },160); setTimeout(function(){ var c=st(); if(c&&c.controlNotice&&c.controlNotice.kind==='leak'&&c.controlNotice.phase==='recovered'){ c.controlNotice={kind:'leak',phase:'closing-recovered',text:'Suction pressure normal',id:c.controlNotice.id}; paint(); } },2960); setTimeout(function(){ var c=st(); if(c&&c.controlNotice&&c.controlNotice.kind==='leak'){ c.controlNotice=null; paint(); } },3320); return true; } return false; }
   function trigger(id) {
+    if (id === 'device-discovery') {
+      window.dispatchEvent(new Event('device-assistant-show-discovery'));
+      return true;
+    }
     var s = st();
     if (!s) return false;
+    if (id === 'pump-pain') return window.startV3ProPainInquiry?.() === true;
     if (id === 'fit-ok') return fitOk();
     if (id === 'start-low-battery' || id === 'start-over-30-minutes') {
       if (s.modal || s.air2Offline) return false;
@@ -273,18 +280,19 @@
   function mount(){
     if(triggerHost && triggerHost.isConnected) return;
     var host=document.createElement('aside'), html, i;
-    function group(title,key){
-      var out='<section class="demo-trigger-group"><h3>'+title+'</h3><div class="demo-trigger-grid">';
+    function group(title,key,extra=''){
+      var out='<section class="demo-trigger-group" data-trigger-group="'+key+'"><h3>'+title+'</h3><div class="demo-trigger-grid">';
       for(i=0;i<triggers.length;i++){
         if(triggers[i][3]!==key) continue;
         out+='<button class="demo-trigger-action '+(triggers[i][2]?'is-primary':'')+'" type="button" data-demo-trigger="'+triggers[i][0]+'"><b>'+triggers[i][1]+'</b></button>';
       }
-      return out+'</div></section>';
+      return out+extra+'</div></section>';
     }
     host.className='demo-trigger-root';
     html='<button class="demo-trigger-toggle" type="button" aria-expanded="false"><span>Triggers</span></button><section class="demo-trigger-panel" role="dialog"><header class="demo-trigger-head"><div><h2 class="demo-trigger-title">Event Triggers</h2></div><button class="demo-trigger-close" type="button">×</button></header><div class="demo-trigger-content">';
+    html+=group('设备连接','connection');
     html+='<section class="demo-trigger-group"><h3>Guide</h3><div class="demo-trigger-grid"><button class="demo-trigger-action" type="button" data-demo-guide><b>Pump control guide</b></button><button class="demo-trigger-action" type="button" data-demo-device-assistant><b>设备助手</b></button></div></section>';
-    html+='<section class="demo-trigger-group"><h3>Cozie AI</h3><div class="demo-trigger-grid"><button class="demo-trigger-action" type="button" data-demo-chat-motion><b>Packing checklist animation</b></button></div></section>';
+    html+=group('Cozie AI','cozie','<button class="demo-trigger-action" type="button" data-demo-chat-motion><b>Packing checklist animation</b></button>');
     html+=group('开始吸乳','start');
     html+=group('Fit','fit');
     html+='</div></section>';
@@ -293,6 +301,7 @@
     globalThis['document'].body.appendChild(host);
     var t=host.querySelector('.demo-trigger-toggle'), x=host.querySelector('.demo-trigger-close');
     function open(v){host.classList.toggle('is-open',v);t.setAttribute('aria-expanded',v?'true':'false');}
+    window.addEventListener('cozie-pump-pain-trigger-availability', () => open(false));
     t.addEventListener('click',function(e){e.preventDefault();open(!host.classList.contains('is-open'));});
     x.addEventListener('click',function(e){e.preventDefault();open(false);});
     host.addEventListener('click', function(event) {

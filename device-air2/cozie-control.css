@@ -254,7 +254,7 @@
 /* Keep the reminder readable until its five-second timer expires. */
 #demo .v4-control .c36-guide-skip { animation-name:none !important; opacity:1; }
 #demo .air2-warm-notice .c36-guide-skip p { color:#59352a!important; opacity:.8; font:400 12px/18px var(--font)!important; letter-spacing:.24px; }
-#demo .v4-control.has-c36-notice.air2-warm-notice:has(.c36-device-guide-skip)::before {
+#demo .v4-control:is(.has-c36-notice.air2-warm-notice:has(.c36-device-guide-skip), .pump-device-guide-backdrop:not(.has-c36-notice))::before {
   inset:-26px auto auto 50% !important;
   width:544px !important;
   height:288.908px !important;
@@ -289,7 +289,7 @@
   letter-spacing:.18px;
   pointer-events:none;
 }
-#demo .v3-pro-control:has(.c36-device-guide-skip) .v3-pro-console { top:151px; width:140px; height:140px; }
+#demo .v3-pro-control:has(.c36-guide-skip) .v3-pro-console { top:151px; width:140px; height:140px; }
 @media (max-width:350px) {
   #demo .v4-control.has-c36-notice.air2-warm-notice .c36-device-guide-skip button p { letter-spacing:0; }
 }
@@ -333,8 +333,8 @@
   width:140px;
   height:140px;
 }
-#demo .m5-control:has(.pump-control-header-start-notice) > .m5-hardware { top:174px; }
-#demo .m5-control:has(.pump-control-header-start-notice) > .m5-controls { top:354px; }
+#demo .m5-control:has(:is(.pump-control-header-start-notice, .pump-control-header-guide-notice)) > .m5-hardware { top:174px; }
+#demo .m5-control:has(:is(.pump-control-header-start-notice, .pump-control-header-guide-notice)) > .m5-controls { top:354px; }
 
 #demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start {
   top:110px !important;
@@ -349,16 +349,21 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  #demo .v4-control.pump-start-transition > :is(.v4-pump-row,.v3-pro-console,.m5-hardware,.m5-controls) {
+  #demo .v4-control.pump-notice-transition > :is(.v4-pump-row,.v3-pro-console,.m5-hardware,.m5-controls) {
     transition:top 440ms cubic-bezier(.25,.65,.3,1),
                width 440ms cubic-bezier(.25,.65,.3,1),
                height 440ms cubic-bezier(.25,.65,.3,1);
   }
-  #demo .v4-control.has-c36-notice.air2-warm-notice > .c36-pumping-start {
-    animation:pump-start-copy-in 440ms ease both !important;
+  #demo .v4-control.has-c36-notice.air2-warm-notice > :is(.c36-pumping-start, .c36-guide-skip) {
+    animation:pump-notice-copy-in 440ms ease both !important;
   }
 }
-@keyframes pump-start-copy-in {
+@media (prefers-reduced-motion:reduce) {
+  #demo .v4-control.pump-notice-transition > :is(.v4-pump-row,.v3-pro-console,.m5-hardware,.m5-controls) {
+    transition-property:none;
+  }
+}
+@keyframes pump-notice-copy-in {
   from { opacity:0; }
   to { opacity:1; }
 }

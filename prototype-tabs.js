@@ -39,6 +39,7 @@
     const isHome = !location.hash || location.hash === '#v1/nudge';
     const assistant = phone.dataset.deviceAssistant;
     const discoveryOpen = isHome && assistant === 'discovery';
+    const selectionOpen = isDevice && assistant === 'selection';
     document.documentElement.classList.toggle('prototype-show-device', isDevice);
     document.documentElement.classList.toggle('prototype-home-discovery', discoveryOpen);
     document.querySelector('#app').inert = isDevice || discoveryOpen;
@@ -47,7 +48,8 @@
     view.inert = !isDevice;
     const isDeviceLanding = isDevice && (assistant ? assistant === 'list' : demo.firstElementChild?.matches('.d4-device'));
     const sheetClosed = !layer.classList.contains('is-open') && getComputedStyle(layer).visibility === 'hidden';
-    shell.hidden = !(isHome || (isDeviceLanding && sheetClosed));
+    shell.classList.toggle('is-device-selection', selectionOpen);
+    shell.hidden = !(isHome || ((isDeviceLanding || selectionOpen) && sheetClosed));
     if (isDeviceLanding && sheetClosed && returnToRabbit) {
       returnToRabbit = false;
       requestAnimationFrame(() => {

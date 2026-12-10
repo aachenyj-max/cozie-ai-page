@@ -4,6 +4,30 @@
   font-weight:400;
   font-display:swap;
 }
+@font-face {
+  font-family:"Cozie Home Aeonik";
+  src:url("./report/fonts/AeonikSoftPro-Regular.otf") format("opentype");
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Cozie Home Aeonik";
+  src:url("./device-air2/assets/AeonikSoftPro-Medium.otf") format("opentype");
+  font-weight:500;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Cozie Home Aeonik";
+  src:url("./report/fonts/AeonikSoftPro-SemiBold.otf") format("opentype");
+  font-weight:600;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Cozie Home Exposure";
+  src:url("./report/fonts/Exposure.otf") format("opentype");
+  font-weight:400;
+  font-display:swap;
+}
 
 :root {
   color-scheme: light;
@@ -494,6 +518,7 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
 .prototype-show-device body > :is(#app, #cozie-v1, .scenario-link) { visibility: hidden; }
 .prototype-show-device #prototype-device-view { opacity: 1; pointer-events: auto; }
 .prototype-home-discovery body > :is(.demo-trigger-root, .scenario-link, .cozie-scenarios) { visibility: hidden; }
+.prototype-show-device body:has(.cozie-plan-consent:not([hidden])) > .demo-trigger-root { visibility:hidden; }
 .prototype-show-device body:has(#air2-phone-shell[data-device-assistant]:is(:not([data-device-assistant="list"]), .cozie-sheet-open)) > .demo-trigger-root { display: none; }
 .prototype-show-device body:has(#air2-phone-shell.cozie-sheet-open .cozie-device-guide-sheet) > .demo-trigger-root { display: none; }
 @media (max-width:600px) {
@@ -515,6 +540,7 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
   aspect-ratio: 402 / 874;
   pointer-events: none;
 }
+.prototype-tab-shell.is-device-selection > :is(.prototype-dock, .prototype-home-indicator) { display: none; }
 .da-on-home {
   position: absolute;
   inset: 0;
@@ -539,8 +565,63 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
   width: 100%; min-height: 48px; margin-top: auto; border-radius: 999px;
   color: #fff; background: #363636; font-size: 16px; font-weight: 500;
 }
+.da-discovery[data-discovery-phase] h1 { font-weight: 700; letter-spacing: .36px; }
+.da-discovery[data-discovery-phase]:focus { outline: none; }
+.da-on-home .da-discovery-copy {
+  position: relative;
+  color: #969696;
+  letter-spacing: -.24px;
+}
+.da-discovery-dots {
+  position: absolute;
+  left: calc(100% + 2px);
+  visibility: hidden;
+}
+[data-discovery-phase="connecting"] .da-discovery-dots {
+  visibility: visible;
+  animation: da-connecting-dots 850ms ease-in-out infinite alternate;
+}
+.da-discovery-visual {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex: none;
+  margin: 27px 0 16px;
+}
+.da-on-home .da-discovery-visual .da-device-photo {
+  position: relative;
+  display: block;
+  margin: 0;
+  object-fit: cover;
+}
+[data-discovery-phase="found"] .da-discovery-visual::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #efd5df99, #efd5df00 70%);
+  animation: da-device-found 780ms ease-out both;
+}
+[data-discovery-phase="connected"] .da-discovery-copy {
+  color: #777;
+  animation: da-connection-confirmed 240ms ease-out both;
+}
+.da-discovery[data-discovery-phase] .da-primary:disabled { cursor: default; }
+@keyframes da-connecting-dots { from { opacity: .15; } }
+@keyframes da-device-found {
+  from { opacity: 0; scale: .8; }
+  50% { opacity: 1; }
+  to { opacity: 0; scale: 1.18; }
+}
+@keyframes da-connection-confirmed { from { opacity: .4; } }
 @media (max-width:600px) { .da-on-home { border-radius: 0; } }
-@media (prefers-reduced-motion: reduce) { .da-on-home .da-discovery { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .da-on-home .da-discovery,
+  .da-discovery-visual::before,
+  [data-discovery-phase="connecting"] .da-discovery-dots,
+  [data-discovery-phase="connected"] .da-discovery-copy { animation: none; }
+  [data-discovery-phase="found"] .da-discovery-visual::before { content: none; }
+}
 #cozie-v1[data-shared-home] {
   overflow: hidden;
   border-radius: 34px;
@@ -625,4 +706,26 @@ body.v1-fullscreen-chat > .scenario-link { display:none; }
   .prototype-dock { gap: 7px; }
   .prototype-dock nav, .prototype-rabbit { height: 54px; }
   .prototype-rabbit { width: 54px; }
+}
+:root.prototype-show-device:has(.cozie-sheet-layer.is-open:not([data-pump-pain-trigger])) > body > .demo-trigger-root {
+  visibility: hidden;
+}
+body:not(:has(.cozie-sheet-layer[data-pump-pain-trigger])) > .demo-trigger-root [data-demo-trigger="pump-pain"],
+.prototype-show-device body:has(.cozie-sheet-layer[data-pump-pain-trigger]) > .demo-trigger-root
+  :is(.demo-trigger-group:not([data-trigger-group="cozie"]), [data-demo-chat-motion]) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .prototype-show-device body:has(.cozie-sheet-layer[data-pump-pain-trigger]) > .demo-trigger-root {
+    top: max(36px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .prototype-show-device body:has(.cozie-sheet-layer[data-pump-pain-trigger]) > .demo-trigger-root .demo-trigger-toggle {
+    height: 28px;
+  }
+  .prototype-show-device body:has(.cozie-sheet-layer[data-pump-pain-trigger]) > .demo-trigger-root .demo-trigger-panel {
+    top: 36px;
+    bottom: auto;
+    transform-origin: right top;
+  }
 }

@@ -130,11 +130,12 @@ function v4Fit() {
 function v4Confirm(){return `<div class="v4-overlay v4-centered-overlay"><section class="v4-confirm"><h2>Switch to Program?</h2><p>The timer will reset.</p><button data-v4="confirm">Confirm Switch</button><button data-v4="cancel">Not Now</button></section></div>`;}
 function v4Log(){const l=state.milkL||7.1,r=state.milkR||7.1;return `<div class="v4-overlay"><section class="v4-log"><button class="v4-circle close" data-v4="control">×</button><h1>Log Pumping Amount</h1><p class="v4-log-date">Apr 1, 9:41 AM</p><div class="v4-amounts"><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="l">⌃<br>⌄</button></div><p class="v4-amount-number">${l.toFixed(1)}<small>oz</small></p></div><div class="v4-measure"><b>10 oz</b>${'<i></i>'.repeat(10)}<b>0</b></div><div class="v4-vessel-wrap"><div class="v4-vessel"><i class="fill"></i><button data-v4="milk" data-side="r">⌃<br>⌄</button></div><p class="v4-amount-number">${r.toFixed(1)}<small>oz</small></p></div></div><button class="v4-duration"><span>Duration</span><b>20 min　⌄</b></button><button class="v4-start v4-save" data-v4="save">Save</button></section></div>`;}
 function v4Logged(){return `<div class="v4-overlay"><section class="v4-logged"><img src="./assets/figma-v2/bunny-a.png" alt=""><h1>Logged</h1><p>Today's data has been updated.<br>Every little change means the baby is quietly growing.</p><i class="v4-home-indicator"></i></section></div>`;}
-function patchPumpingStart(page, modal) {
-  if (state.page !== 'control' || modal || !state.running) return false;
+function patchPumpNotice(page, modal) {
+  if (state.page !== 'control' || modal) return false;
   const screen = root.querySelector(':scope > .v4-control');
   if (!screen || root.querySelector(':scope > .v4-overlay')) return false;
-  if (!page.includes('c36-pumping-start') && !screen.querySelector(':scope > .c36-pumping-start')) return false;
+  const animatedNotice = ':scope > :is(.c36-pumping-start, .c36-guide-skip)';
+  if (!page.includes('c36-pumping-start') && !page.includes('c36-guide-skip') && !screen.querySelector(animatedNotice)) return false;
   const template = document.createElement('template');
   template.innerHTML = page;
   const next = template.content.firstElementChild;
@@ -150,7 +151,11 @@ function patchPumpingStart(page, modal) {
   const nextCards = [...nextControls.children];
   if (currentCards.length !== nextCards.length) return false;
 
-  screen.classList.add('pump-start-transition');
+  if (!screen.classList.contains('pump-notice-transition')) {
+    screen.classList.add('pump-notice-transition');
+    // Resolve the resting layout before changing the notice on a newly mounted screen.
+    screen.getBoundingClientRect();
+  }
   screen.classList.toggle('expression', next.classList.contains('expression'));
   for (const selector of [header, actions]) {
     const current = screen.querySelector(selector);
@@ -166,8 +171,9 @@ function patchPumpingStart(page, modal) {
   } else if (nextNotice) {
     (screen.querySelector(':scope > .v3-pro-console') || screen.querySelector(header)).after(nextNotice);
   }
+  if (nextNotice) screen.classList.toggle('pump-device-guide-backdrop', nextNotice.classList.contains('c36-device-guide-skip'));
   screen.classList.toggle('has-c36-notice', !!nextNotice);
-  // Keep the scroll container and unchanged cards mounted during startup.
+  // Keep the scroll container and unchanged cards mounted while the notice changes.
   currentCards.forEach((card, index) => {
     if (!card.isEqualNode(nextCards[index])) card.replaceWith(nextCards[index]);
   });
@@ -184,7 +190,7 @@ function v4View(){
   const listScroll = previousScroll?.scrollTop ?? Number(previousList?.dataset.listScroll || 0);
   const page=state.page==='device'?v4Device():state.page==='home'?v4Home():state.page==='list'?v4List():state.page==='settings'?v4PumpSettings():v4Control();
   const modal=state.modal==='fit'?v4Fit():state.modal==='confirm'?v4Confirm():state.modal==='log'?v4Log():state.modal==='logged'?v4Logged():'';
-  if (patchPumpingStart(page, modal)) return;
+  if (patchPumpNotice(page, modal)) return;
   root.innerHTML=page+modal;
   const listLayer = root.querySelector(':scope > .rr-list-layer');
   if (listLayer) {

@@ -65,10 +65,7 @@
 #demo .r53-trend-day{position:absolute;top:0;width:46px;height:151px;padding:0;border:0;border-right:1px dashed rgba(124,111,118,.16);background:transparent}
 #demo .r53-trend-day>span{position:absolute;top:132px;left:0;width:100%;color:#7c6f76;font:400 10px/9px var(--font);text-align:center}
 #demo .r53-trend-day small{display:block;margin-top:8px;font-size:10px}
-#demo .r53-real-sessions{gap:24px!important;padding-left:18px}
-#demo .r53-real-session>i{bottom:18px!important}
-#demo .r53-lactation-summary{justify-content:flex-start}
-#demo .r55-add-session{position:relative;width:40px;height:134px;flex:0 0 40px;padding:0;border:1px dashed #240f1b;border-radius:8px;background:#f9f7f5}
+#demo .r55-add-session{position:relative;width:40px;height:134px;flex:0 0 40px;padding:0;border:0;border-radius:8px;background:#f9f7f5}
 #demo .r55-add-session img{position:absolute;top:50%;left:50%;display:block;width:18px!important;height:18px!important;transform:translate(-50%,-50%);object-fit:contain}
 #demo .r55-add-session>span{position:absolute;top:143px;left:0;width:100%;height:9px}
 
@@ -170,6 +167,10 @@
   right:0; bottom:166px; left:0; overflow:auto;
   padding:0 16px 12px; scrollbar-width:none; overscroll-behavior:contain;
 }
+#demo .h7-home.r2-home-result .v4-lactation {
+  height:auto;
+  min-height:303px;
+}
 #demo .r53-trend-week { height:157px; }
 #demo .r53-trend-week .r2-trend-scroll {
   right:35px; cursor:grab; touch-action:pan-y; user-select:none;
@@ -196,16 +197,32 @@
 #demo .r53-trend-label small { font-size:inherit; }
 #demo .r53-home-data-note { margin:5px 0 0; color:#7c6f76; font-size:10px; line-height:12px; }
 #demo .v4-trend .r53-home-data-note { padding-inline:20px; }
-#demo .r53-lactation-summary { display:grid; grid-template-columns:1fr 1fr .6fr; gap:8px; }
-#demo .r53-lactation-summary > span { min-width:0; }
-#demo .r53-lactation-summary small { white-space:nowrap; }
-#demo .r53-lactation-summary b { font-size:20px; white-space:nowrap; }
-#demo .r53-real-sessions { width:calc(100% - 26px); gap:10px!important; padding-left:0; }
-#demo .r53-real-sessions > :is(.r2-session,.r55-add-session) {
-  flex:0 0 min(40px,calc((100% - 50px)/6));
+#demo .r53-lactation-summary {
+  display:grid;
+  grid-template-columns:minmax(0,101fr) minmax(0,88fr) minmax(0,75fr);
+  gap:clamp(12px,10%,33px);
+  margin-top:12px;
 }
+#demo .r53-lactation-summary > span { min-width:0; }
+#demo .r53-lactation-summary small { white-space:nowrap; letter-spacing:.28px; }
+#demo .r53-lactation-summary b { font-size:22px; line-height:24px; white-space:nowrap; }
+#demo .r53-lactation-summary em { font-size:14px; }
+#demo #h7-record-panel .r2-session-chart { height:151px; margin-top:12px; }
+#demo .r53-real-sessions { width:calc(100% - 30px); height:151px; gap:12px; }
+#demo .r53-real-sessions > :is(.r2-session,.r55-add-session) {
+  flex:0 0 clamp(34px,calc((100% - 60px)/6),40px);
+}
+#demo .r53-real-sessions > .r2-session { height:151px; text-align:center; }
+#demo .r53-real-sessions .r2-session > span { top:142px; }
+#demo .r53-real-session > small { line-height:18px; }
+#demo .r53-real-session > i { bottom:17px; }
 #demo .r53-planned-session::before { content:""; position:absolute; inset:0 0 18px; border-radius:8px; background:#f9f7f5; }
-#demo .r53-planned-session > small { top:64px; color:#7c6f76; font-size:9px; }
+#demo .r53-planned-session > button {
+  position:absolute; inset:0 0 auto; height:134px; display:grid; place-items:center;
+  border:0; border-radius:8px; padding:0; background:transparent;
+}
+#demo .r53-planned-session > button img { width:18px; height:18px; }
+#demo .r53-session-fade { position:absolute; top:0; right:30px; width:8px; height:151px; pointer-events:none; }
 
 #demo .r53-trend-week { overflow:visible; }
 #demo .r53-trend-selection {

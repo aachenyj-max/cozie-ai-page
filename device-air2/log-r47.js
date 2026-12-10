@@ -2,14 +2,21 @@
 (function () {
   var MODEL_CAPACITY_ML = { 'Air 2': 180, air2: 180 };
   var ML_PER_OZ = 29.5735;
+  const REPORT_CAPACITY_ML = 300;
+  const reportAsset = name => './assets/report-milk/' + name + '.svg';
+  const toMl = ounces => Math.round(ounces * ML_PER_OZ);
 
   function capacityMl() {
     var model = state.deviceModel || state.model || 'Air 2';
     return Number(state.bowlCapacityMl) || MODEL_CAPACITY_ML[model] || 180;
   }
 
-  function capacityOz() {
-    return capacityMl() / ML_PER_OZ;
+  function isMetric(vessel) {
+    return Boolean(vessel?.closest('.r47-metric-amount'));
+  }
+
+  function capacityOz(vessel) {
+    return (isMetric(vessel) ? REPORT_CAPACITY_ML : capacityMl()) / ML_PER_OZ;
   }
   window.air2CapacityOz = capacityOz;
 
@@ -17,8 +24,8 @@
     return r2Asset(name);
   }
 
-  function vesselStyles(amount) {
-    var fill = Math.max(0, Math.min(100, amount / capacityOz() * 100));
+  function vesselStyles(amount, capacity) {
+    var fill = Math.max(0, Math.min(100, amount / capacity * 100));
     return {
       '--fill': fill.toFixed(2) + '%',
       '--fill-px': (139 * fill / 100).toFixed(2) + 'px',
@@ -26,34 +33,47 @@
     };
   }
 
-  function vessel(side, amount, reportEditor, singleSide = false) {
-    var safeAmount = Math.max(0, Math.min(reportEditor ? Math.round(capacityOz() * 100) / 100 : capacityOz(), Number(amount) || 0));
+  function vessel(side, amount, reportEditor, singleSide, metric) {
+    const capacity = metric ? REPORT_CAPACITY_ML / ML_PER_OZ : capacityOz();
+    var safeAmount = Math.max(0, Math.min(reportEditor ? Math.round(capacity * 100) / 100 : capacity, Number(amount) || 0));
     var label = side === 'l' ? 'Left' : 'Right';
-    var styles = Object.entries(vesselStyles(safeAmount)).map(function (entry) { return entry.join(':'); }).join(';');
+    var styles = Object.entries(vesselStyles(safeAmount, capacity)).map(function (entry) { return entry.join(':'); }).join(';');
     var control = reportEditor
       ? 'type="button" data-report-milk="' + side + '" role="slider" aria-label="' + label + ' milk amount" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="' + capacityOz().toFixed(2) + '" aria-valuenow="' + safeAmount.toFixed(2) + '"'
       : 'data-r47-milk="' + side + '" aria-label="Adjust ' + label.toLowerCase() + ' amount"';
+    if (metric) {
+      control += ' type="button" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="' + REPORT_CAPACITY_ML + '" aria-valuenow="' + toMl(safeAmount) + '" aria-valuetext="' + toMl(safeAmount) + ' mL"';
+    }
     var number = reportEditor
       ? '<label class="v4-amount-number"><input type="number" name="' + side + '" aria-label="' + label + ' milk amount in ounces" inputmode="decimal" min="0" max="' + capacityOz().toFixed(2) + '" step="0.01" required value="' + safeAmount.toFixed(2) + '"><small>oz</small></label>'
-      : '<p class="v4-amount-number">' + safeAmount.toFixed(1) + '<small>oz</small></p>';
+      : '<p class="v4-amount-number">' + (metric ? toMl(safeAmount) + '<small>ml</small>' : safeAmount.toFixed(1) + '<small>oz</small>') + '</p>';
+    const base = metric
+      ? '<img class="r37-log-base" src="' + reportAsset('vessel-base') + '" alt="" draggable="false">' +
+        '<img class="r47-metric-overlay" src="' + reportAsset('vessel-overlay') + '" alt="" draggable="false">' +
+        '<span class="r47-metric-side" aria-hidden="true">' + side.toUpperCase() + '</span>' +
+        '<img class="r47-metric-glint" src="' + reportAsset('vessel-glint') + '" alt="" draggable="false">'
+      : '<img class="r37-log-base" src="' + asset(side === 'l' ? 'log-l.svg' : 'log-r.svg') + '" alt="" draggable="false">';
+    const arrow = direction => metric ? reportAsset(direction) : asset('log-' + direction + '.svg');
     return '<div class="v4-vessel-wrap r47-log-wrap">' +
       '<div class="r37-log-vessel r47-log-' + side + '"' + (reportEditor ? '' : ' data-r47-vessel="' + side + '"') + ' style="' + styles + '">' +
-        '<img class="r37-log-base" src="' + asset(side === 'l' ? 'log-l.svg' : 'log-r.svg') + '" alt="" draggable="false">' +
-        '<span class="r37-log-fill" aria-hidden="true"><img src="' + asset('log-milk.svg') + '" alt=""></span>' +
-        (singleSide ? '<span class="r47-single-side-label" aria-hidden="true">' + side.toUpperCase() + '</span>' : '') +
+        base + '<span class="r37-log-fill" aria-hidden="true"><img src="' + (metric ? reportAsset('milk') : asset('log-milk.svg')) + '" alt=""></span>' +
+        (singleSide && !metric ? '<span class="r47-single-side-label" aria-hidden="true">' + side.toUpperCase() + '</span>' : '') +
         '<button ' + control + '>' +
-          '<img src="' + asset('log-up.svg') + '" alt="">' +
-          '<img src="' + asset('log-down.svg') + '" alt="">' +
+          '<img src="' + arrow('up') + '" alt="">' +
+          '<img src="' + arrow('down') + '" alt="">' +
         '</button>' +
       '</div>' + number + '</div>';
   }
 
-  function measure() {
-    return '<div class="r47-measure" aria-label="Pump capacity scale"><b>' + capacityOz().toFixed(1) + ' oz</b>' +
-      '<span>' + '<i></i>'.repeat(10) + '</span><b>0</b></div>';
+  function measure(metric) {
+    const tick = name => '<img src="' + reportAsset(name) + '" alt="">';
+    const ticks = metric ? tick('tick').repeat(5) + tick('mid') + tick('tick').repeat(4) : '<i></i>'.repeat(10);
+    const max = metric ? REPORT_CAPACITY_ML + 'ml' : capacityOz().toFixed(1) + ' oz';
+    return '<div class="r47-measure" aria-label="Pump capacity scale"><b>' + max + '</b>' +
+      '<span>' + ticks + '</span><b>0</b></div>';
   }
 
-  window.air2LogAmounts = function (left, right, reportEditor, singleSide) {
+  window.air2LogAmounts = function (left, right, reportEditor, singleSide, metric = false) {
     var voiceIcon = reportEditor ? '' :
       '<button type="button" class="r47-voice-icon" aria-label="Voice input" title="Start voice input" aria-pressed="false">' +
       '<span class="r47-voice-art" aria-hidden="true"><span class="r47-voice-art-base"></span><span class="r47-voice-art-top"></span><span class="r47-voice-art-center"></span><span class="r47-voice-art-left"></span><span class="r47-voice-art-bottom"></span></span>' +
@@ -67,29 +87,46 @@
         'px;--bar-fall:' + (3 + Math.random() * 5).toFixed(1) + 'px"></i>'
       ).join('') + '</span></span></button>' +
       '<span class="r47-voice-status" lang="zh-CN" role="status"></span>';
-    if (singleSide) {
-      return '<div class="r47-log-amounts r47-single-amount">' + vessel(singleSide, singleSide === 'l' ? left : right, reportEditor, true) +
-        measure() + voiceIcon + '</div>';
-    }
-    return '<div class="r47-log-amounts">' + vessel('l', left, reportEditor) + measure() +
-      vessel('r', right, reportEditor) + voiceIcon + '</div>';
+    const sides = singleSide ? [singleSide] : ['l', 'r'];
+    const amounts = {l:left, r:right};
+    const total = sides.reduce((sum, side) => sum + Math.max(0, Math.min(REPORT_CAPACITY_ML, toMl(amounts[side]))), 0);
+    const summary = metric ? '<p class="report-entry-total"><span data-r47-total>' + total + '</span><small>ml</small></p>' : '';
+    const vessels = sides.map(side => vessel(side, amounts[side], reportEditor, Boolean(singleSide), metric));
+    return summary + '<div class="r47-log-amounts' + (metric ? ' r47-metric-amount' : '') + (singleSide ? ' r47-single-amount' : '') + '">' +
+      vessels[0] + measure(metric) + (vessels[1] || '') + voiceIcon + '</div>';
   };
   window.air2PaintLogVessel = function (vessel, amount) {
-    Object.entries(vesselStyles(amount)).forEach(function (entry) {
+    Object.entries(vesselStyles(amount, capacityOz(vessel))).forEach(function (entry) {
       vessel.style.setProperty(entry[0], entry[1]);
     });
   };
 
-  window.air2DragLogAmount = function (vessel, value) {
-    const amount = Math.max(0, Math.min(capacityOz(), value));
-    const rounded = Math.round(amount * 10) / 10;
+  function setLogAmount(vessel, value) {
+    const capacity = capacityOz(vessel);
+    const metric = isMetric(vessel);
+    const amount = Math.max(0, Math.min(capacity, value));
+    const rounded = metric ? toMl(amount) / ML_PER_OZ : Math.min(capacity, Math.round(amount * 10) / 10);
     const key = vessel.dataset.r47Vessel === 'l' ? 'milkL' : 'milkR';
-    window.air2PaintLogVessel(vessel, amount);
-    if (state[key] === rounded) return;
+    window.air2PaintLogVessel(vessel, rounded);
+    if (state[key] === rounded) return false;
     state[key] = rounded;
     const label = vessel.parentNode.querySelector('.v4-amount-number');
-    if (label?.firstChild) label.firstChild.nodeValue = rounded.toFixed(1);
-    document.dispatchEvent(new Event('air2-amount-change'));
+    const displayed = metric ? toMl(rounded) : rounded.toFixed(1);
+    label.firstChild.nodeValue = displayed;
+    if (metric) {
+      const control = vessel.querySelector('[data-r47-milk]');
+      control.setAttribute('aria-valuenow', displayed);
+      control.setAttribute('aria-valuetext', displayed + ' mL');
+      const entry = vessel.closest('.report-entry');
+      const total = [...entry.querySelectorAll('[data-r47-milk]')].reduce((sum, slider) =>
+        sum + Number(slider.getAttribute('aria-valuenow')), 0);
+      entry.querySelector('[data-r47-total]').textContent = total;
+    }
+    return true;
+  }
+
+  window.air2DragLogAmount = function (vessel, value) {
+    if (setLogAmount(vessel, value)) document.dispatchEvent(new Event('air2-amount-change'));
   };
 
   function durationLabel(total) {
@@ -140,52 +177,98 @@
   }
 
   let voiceSession;
+  const voiceInputFailed = '未识别到奶量，录入未成功。请重试。';
+
+  function spokenNumber(value) {
+    const digits = '零一二三四五六七八九';
+    const scales = {十:10, 百:100, 千:1000, 万:10000};
+    const normalized = value.replace(/点/g, '.').replace(/[零一二三四五六七八九]/g, digit => digits.indexOf(digit));
+    if (!/[十百千万]/.test(normalized)) return Number(normalized);
+    const [integer, fraction] = normalized.split('.');
+    let total = 0, section = 0, lastScale = 1, number = '';
+    for (const char of integer) {
+      if (!Object.hasOwn(scales, char)) {
+        number += char;
+        continue;
+      }
+      lastScale = scales[char];
+      if (char === '万') {
+        total += (section + Number(number) || 1) * lastScale;
+        section = 0;
+      } else {
+        section += Number(number || '1') * lastScale;
+      }
+      number = '';
+    }
+    // Spoken shorthand such as 一百九 means 190, while 一百零九 means 109.
+    const tailScale = number.length === 1 ? Math.max(1, lastScale / 10) : 1;
+    return total + section + Number(number) * tailScale + Number(fraction ? '0.' + fraction : 0);
+  }
 
   function spokenAmounts(transcript) {
-    const digits = '零一二三四五六七八九';
     const text = transcript.normalize('NFKC').replace(/\s+/g, '')
       .replace(/两/g, '二').replace(/[〇○]/g, '零');
     const amounts = {};
-    const entries = text.matchAll(/([左右])(?:侧|边|边的|侧的|胸)?(?:的)?(?:奶量|乳量)?(?:是|为|有|[:：])?([0-9零一二三四五六七八九]+(?:[.点][0-9零一二三四五六七八九]+)?)(毫升|ml|盎司|oz)?(?![0-9零一二三四五六七八九十百千万点]|\.[0-9零一二三四五六七八九])/gi);
+    const entries = text.matchAll(/([左右])(?:侧|边|胸)?(?:的)?(?:奶量|乳量)?(?:是|为|有|[:：])?(-?[0-9零一二三四五六七八九十百千万]+(?:[.点][0-9零一二三四五六七八九]+)?)(毫升|ml|盎司|oz)?(?![0-9零一二三四五六七八九十百千万点]|\.[0-9零一二三四五六七八九])/gi);
     for (const [, side, spoken, unit] of entries) {
-      const number = Number(spoken.replace(/点/g, '.').replace(/[零一二三四五六七八九]/g, digit => digits.indexOf(digit)));
-      const ounces = /^(毫升|ml)$/i.test(unit || '') ? number / ML_PER_OZ : number;
-      amounts[side === '左' ? 'l' : 'r'] = ounces;
+      const value = spoken.startsWith('-') ? -spokenNumber(spoken.slice(1)) : spokenNumber(spoken);
+      amounts[side === '左' ? 'l' : 'r'] = {value, unit};
     }
     return amounts;
   }
 
-  function voiceStatus(button, message) {
-    button.parentElement.querySelector('.r47-voice-status').textContent = message;
+  function voiceStatus(button, message, showToast = false) {
+    const status = button.parentElement?.querySelector('.r47-voice-status');
+    if (!status) return;
+    status.parentElement.querySelector('.r47-voice-toast')?.remove();
+    status.textContent = message;
+    if (!showToast) return;
+    const toast = document.createElement('span');
+    toast.className = 'r47-voice-toast';
+    toast.dataset.nodeId = '11949:82889';
+    toast.lang = status.lang;
+    toast.setAttribute('aria-hidden', 'true');
+    toast.textContent = message;
+    status.after(toast);
+    setTimeout(() => toast.remove(), 3200);
   }
 
-  function closeVoice(message = '') {
+  function closeVoice(message = '', toast = false) {
     const voice = voiceSession;
     if (!voice) return;
     voiceSession = null;
     clearTimeout(voice.timer);
     voice.button.setAttribute('aria-pressed', 'false');
     voice.button.title = 'Start voice input';
-    voiceStatus(voice.button, message);
+    voiceStatus(voice.button, message, toast);
     if (!voice.ended) voice.recognition.abort();
   }
 
   function applyVoice(voice) {
     if (voiceSession !== voice || !voice.sheet.isConnected) return;
-    const capacity = capacityOz();
+    const metric = isMetric(voice.button);
+    const mlLimit = metric ? REPORT_CAPACITY_ML : capacityMl();
+    const ozLimit = (mlLimit / ML_PER_OZ).toFixed(1);
     let updated = false;
-    for (const [side, value] of Object.entries(spokenAmounts(voice.transcript))) {
+    let overLimit = false;
+    for (const [side, {value, unit}] of Object.entries(spokenAmounts(voice.transcript))) {
       const vessel = voice.sheet.querySelector('.r47-log-' + side);
       if (!vessel) continue;
-      if (!Number.isFinite(value) || value < 0 || value > Math.round(capacity * 10) / 10) continue;
-      const amount = Math.min(capacity, Math.round(value * 10) / 10);
-      state[side === 'l' ? 'milkL' : 'milkR'] = amount;
-      window.air2PaintLogVessel(vessel, amount);
-      vessel.parentNode.querySelector('.v4-amount-number').innerHTML = amount.toFixed(1) + '<small>oz</small>';
+      if (!Number.isFinite(value) || value < 0) continue;
+      const milliliters = unit ? /^(毫升|ml)$/i.test(unit) : metric;
+      const ounces = milliliters ? value / ML_PER_OZ : value;
+      const limit = milliliters ? mlLimit : metric ? mlLimit / ML_PER_OZ : Number(ozLimit);
+      if (value > limit) {
+        overLimit = true;
+        continue;
+      }
+      setLogAmount(vessel, ounces);
       updated = true;
     }
     if (updated) document.dispatchEvent(new Event('air2-amount-change'));
-    closeVoice(updated ? '' : '未识别到奶量，请重试。');
+    if (overLimit) closeVoice(`单侧奶量上限为 ${metric ? mlLimit + ' mL' : ozLimit + ' oz（' + mlLimit + ' mL）'}`, true);
+    else if (!updated) closeVoice(voiceInputFailed, true);
+    else closeVoice();
   }
 
   function finishVoice(voice) {
@@ -223,6 +306,7 @@
       if (!current() || voice.finishing) return;
       clearTimeout(voice.timer);
       voiceStatus(button, '再点一次或说「结束」');
+      if (!voice.transcript.trim()) voice.timer = setTimeout(() => closeVoice(voiceInputFailed, true), 12000);
     };
     recognition.onresult = event => {
       if (!current()) return;
@@ -230,6 +314,7 @@
         const result = event.results[i];
         if (result.isFinal) voice.transcript += ' ' + result[0].transcript;
       }
+      if (!voice.finishing && voice.transcript.trim()) clearTimeout(voice.timer);
       if (/(?:结束(?:录音|录入)?|停止录音)[\s，。！？、,.!?]*$/.test(voice.transcript)) finishVoice(voice);
     };
     recognition.onend = () => {
@@ -242,11 +327,18 @@
         button.title = 'Apply recognized amounts';
         voiceStatus(button, '录音已停止，点击应用奶量。');
       } else {
-        closeVoice('未识别到奶量，请重试。');
+        closeVoice(voiceInputFailed, true);
       }
     };
+    recognition.onnomatch = () => {
+      if (current() && !voice.transcript.trim()) closeVoice(voiceInputFailed, true);
+    };
     recognition.onerror = event => {
-      if (!current() || event.error === 'no-speech') return;
+      if (!current()) return;
+      if (event.error === 'no-speech') {
+        if (!voice.transcript.trim()) closeVoice(voiceInputFailed, true);
+        return;
+      }
       const messages = {
         'not-allowed':'请允许浏览器使用麦克风后重试。',
         'service-not-allowed':'当前浏览器的语音识别服务不可用。',
@@ -302,6 +394,15 @@
   }, true);
 
   document.addEventListener('keydown', function (event) {
+    const slider = event.target.closest('.r47-metric-amount [data-r47-milk]');
+    if (slider) {
+      const amount = Number(slider.getAttribute('aria-valuenow'));
+      const changes = {ArrowUp:amount + 1, ArrowRight:amount + 1, ArrowDown:amount - 1, ArrowLeft:amount - 1, Home:0, End:REPORT_CAPACITY_ML};
+      if (!Object.hasOwn(changes, event.key)) return;
+      event.preventDefault();
+      window.air2DragLogAmount(slider.closest('[data-r47-vessel]'), changes[event.key] / ML_PER_OZ);
+      return;
+    }
     var wheel = event.target.closest('[data-r47-wheel]');
     if (!wheel) return;
     var value = Number(wheel.getAttribute('aria-valuenow'));
@@ -362,7 +463,7 @@
   document.addEventListener("pointermove", function (event) {
     if (!drag || event.pointerId !== drag.id) return;
     event.preventDefault();
-    window.air2DragLogAmount(drag.vessel, drag.start - (event.clientY - drag.y) / drag.range * window.air2CapacityOz());
+    window.air2DragLogAmount(drag.vessel, drag.start - (event.clientY - drag.y) / drag.range * window.air2CapacityOz(drag.vessel));
   }, true);
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     document.addEventListener(type, function (event) {

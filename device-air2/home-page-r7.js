@@ -47,13 +47,23 @@ function h7Dock() {
   </section>`;
 }
 
+function h7LactationPlan() {
+  return `<img class="h7-plan-experts" src="./assets/lactation-plan-experts.png" alt="Lactation expert team" width="276" height="92">
+    <ol class="h7-plan-benefits">
+      <li><strong>Personalized postpartum profile</strong><p>Habits, lactation stage, health &amp; goals.</p></li>
+      <li><strong>Expert guidance</strong><p>Designed and reviewed by IBCLCs and lactation experts.</p></li>
+      <li><strong>Smart adjustments</strong><p>Cozie.ai’s medical model adapts with you</p></li>
+    </ol>
+    <button type="button" class="h7-plan-create" data-cozie-sheet data-cozie-lactation-plan aria-haspopup="dialog" aria-controls="cozie-sheet">Create</button>`;
+}
+
 v4Home = function () {
   const data = state.hasLogged || !state.reviewFrozen;
   const running = state.running && !state.paused;
   const trend = data ? r2TrendResult() : r2EmptyTrend();
   const lactation = data ? r2LactationResult() : `<img class="mother" src="./assets/figma-v2/home-group-b.svg" alt=""><div class="v4-lactation-record">No breast feeding record available</div><button class="v4-record-pill">Record</button>`;
   const records = state.r2RecordsOpen ? `<div class="r2-records"><button data-r2="close-records">×</button><h2>Pumping Records</h2><p>Apr 1 · 14.2 oz · 20 min</p><p>Mar 31 · 12.6 oz · 18 min</p></div>` : '';
-  return `<section class="v4 v4-home h7-home ${data ? 'r2-home-result' : 'r2-home-empty'}">${v4Status()}<header class="v4-top">${v4Back('device')}<h1>Breast Pump</h1>${v4CozieEntry({ glass: true })}</header><main class="v4-home-cards"><section class="v4-home-card v4-trend"><div class="v4-card-title"><button class="r2-title-link" data-r2="records"><span><img src="${r2Asset('trend-icon.svg')}" alt="">Pumping Trend</span></button><button type="button" class="h7-trend-open" data-pump-record-latest aria-label="Open pumping trend"><img src="${h7ReviewedAsset('home-empty-trend-chevron.svg')}" alt=""></button></div>${trend}</section><section class="v4-home-card v4-lactation"><div class="v4-card-title"><div class="h7-lactation-tabs" role="tablist" aria-label="Lactation"><button type="button" role="tab" data-lactation-tab="record" aria-selected="${h7LactationTab === 'record'}" aria-controls="h7-record-panel"><img src="./assets/lactation-record-icon.svg" alt="">Record</button><button type="button" role="tab" data-lactation-tab="plan" aria-selected="${h7LactationTab === 'plan'}" aria-controls="h7-plan-panel"><img src="./assets/report-sparkle-figma.svg" alt="">AI Plan</button></div></div><div id="h7-record-panel" class="h7-lactation-panel" role="tabpanel" ${h7LactationTab !== 'record' ? 'hidden' : ''}>${lactation}</div><div id="h7-plan-panel" class="h7-lactation-panel h7-plan-panel" role="tabpanel" ${h7LactationTab !== 'plan' ? 'hidden' : ''}><p>Build a lactation plan with Cozie.</p><p>Tell Cozie about your routine and what you need.</p><button type="button" class="h7-plan-create" data-cozie-sheet aria-haspopup="dialog" aria-controls="cozie-sheet">Create AI Plan</button></div></section></main>${h7Dock(running)}${records}</section>`;
+  return `<section class="v4 v4-home h7-home ${data ? 'r2-home-result' : 'r2-home-empty'}">${v4Status()}<header class="v4-top">${v4Back('device')}<h1>Breast Pump</h1>${v4CozieEntry({ glass: true })}</header><main class="v4-home-cards"><section class="v4-home-card v4-trend"><div class="v4-card-title"><button class="r2-title-link" data-r2="records"><span><img src="${r2Asset('trend-icon.svg')}" alt="">Pumping Trend</span></button><button type="button" class="h7-trend-open" data-pump-record-latest aria-label="Open pumping trend"><img src="${h7ReviewedAsset('home-empty-trend-chevron.svg')}" alt=""></button></div>${trend}</section><section class="v4-home-card v4-lactation"><div class="v4-card-title"><div class="h7-lactation-tabs" role="tablist" aria-label="Lactation"><button type="button" role="tab" data-lactation-tab="record" aria-selected="${h7LactationTab === 'record'}" aria-controls="h7-record-panel"><img src="./assets/lactation-record-notebook.svg" alt="">Record</button><button type="button" role="tab" data-lactation-tab="plan" aria-selected="${h7LactationTab === 'plan'}" aria-controls="h7-plan-panel"><img src="./assets/report-sparkle-figma.svg" alt="">Lactation Plan</button></div></div><div id="h7-record-panel" class="h7-lactation-panel" role="tabpanel" ${h7LactationTab !== 'record' ? 'hidden' : ''}>${lactation}</div><div id="h7-plan-panel" class="h7-lactation-panel h7-plan-panel" role="tabpanel" ${h7LactationTab !== 'plan' ? 'hidden' : ''}>${h7LactationPlan()}</div></section></main>${h7Dock(running)}${records}</section>`;
 };
 
 // Keep the selected segment when the home view is repainted.
